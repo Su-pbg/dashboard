@@ -106,6 +106,7 @@ const S={
   edits:{},                                          // ② 행별 처리·메모 {'주문번호|공급사코드': {res, memo}}
   brandOf:{}, ship:{},                               // 카페24 상품번호 → 브랜드, 공급사코드 → 카페24 배송비 정책
   groups:[], unmatched:[], buyIn:[], open:null,      // ③ 정산
+  cp:null, cpSel:[], cpRates:{}, cpDefault:0, cpMap:{},   // 쿠폰: 주문별 쿠폰(워커 ordercoupons) · 고른 쿠폰명 · 공급사별 부담율(KV) · 기본 부담율 · 주문|공급사 → 쿠폰 금액
 };
 
 // ---------- 공통 ----------
@@ -269,12 +270,75 @@ async function loadC24(){
       const shippedIn=ok&&(l.shipped?l.shipped<=to:/^N[34]/.test(l.status||''));
       return {...l,ok,cancelIn,shippedIn,cancelLater:l.canceled==='Y'&&!cancelIn};
     });
-    S.c24={month:S.month,lines,truncated:!!d.truncated,orderCount:d.orderCount};
+    S.c24={month:S.month,lines,orders:d.orders||[],truncated:!!d.truncated,orderCount:d.orderCount};
     const mine=lines.filter(l=>inMgr(l.supplier_id)&&isConsign(l.supplier_id));
     await loadExtra(mine.map(l=>l.product_no),mine.map(l=>l.supplier_id));
   }catch(e){ S.c24=null; S.c24Err=e; }
   S.c24Loading=false;
   rebuild(); render();
+  if(S.c24) loadCoupons();
+}
+// ---------- 쿠폰 ----------
+// [2026-11-30] 쿠폰을 쓴 주문만 카페24 단건 조회(워커 tab=ordercoupons, 40건씩)로 쿠폰명·쿠폰별 금액·적용 품목을 받는다.
+//   고른 쿠폰의 금액은 쿠폰이 걸린 품목(order_item_code)의 공급사에 붙인다. 품목이 안 정해진 쿠폰은 그 주문 품목에 판매가 비례로 나눈다.
+async function loadCoupons(){
+  const mine=new Set(S.c24.lines.filter(l=>l.ok&&inMgr(l.supplier_id)&&isConsign(l.supplier_id)).map(l=>l.order_id));
+  const ids=(S.c24.orders||[]).filter(o=>o.coupon_discount>0&&mine.has(o.order_id)).map(o=>o.order_id);
+  const c=S.cp={loading:true,err:null,orders:{},names:[],total:ids.length,done:0,failed:0,month:S.month};
+  render();
+  try{
+    const {from,to}=monthRange(S.month);
+    for(let i=0;i<ids.length;i+=40){
+      const d=await getJSON(`${WORKER}/?bs=${from}&be=${to}&as=${from}&ae=${to}&tab=ordercoupons&nocache=1&ids=${ids.slice(i,i+40).join(',')}`);
+      for(const o of d.orders||[]) c.orders[o.order_id]=o;
+      c.failed+=(d.failed||[]).length; c.done=Math.min(ids.length,i+40);
+      if(S.cp!==c) return;   // 월이 바뀌어 새로 불러오는 중이면 이 결과는 버린다
+      render();
+    }
+    const by={};
+    for(const o of Object.values(c.orders)) for(const k of o.coupons){ const x=(by[k.name] ||= {name:k.name,orders:new Set(),amount:0}); x.orders.add(o.order_id); x.amount+=k.value; }
+    c.names=Object.values(by).map(x=>({name:x.name,orders:x.orders.size,amount:x.amount})).sort((a,b)=>b.amount-a.amount);
+    // 이름에 블프·블랙·BF 가 들어간 쿠폰은 미리 체크해 둔다
+    S.cpSel=c.names.filter(x=>/블프|블랙|black|bf/i.test(x.name)).map(x=>x.name);
+  }catch(e){ c.err=e; }
+  c.loading=false;
+  rebuild(); render();
+}
+// 고른 쿠폰 → {'주문번호|공급사코드': 쿠폰 금액}
+function cpnMap(){
+  const m={}, sel=new Set(S.cpSel);
+  if(!S.c24||!S.cp||!sel.size) return m;
+  for(const [oid,o] of Object.entries(S.cp.orders)){
+    const lines=S.c24.lines.filter(l=>l.order_id===oid&&l.ok);
+    for(const c of o.coupons){
+      if(!sel.has(c.name)||!c.value) continue;
+      let tgt=c.item_code?lines.filter(l=>l.item_code===c.item_code):[];
+      if(!tgt.length) tgt=lines;
+      const base=tgt.reduce((t,l)=>t+l.sale,0);
+      for(const l of tgt){ const k=oid+'|'+l.supplier_id; m[k]=(m[k]||0)+(base?c.value*l.sale/base:c.value/tgt.length); }
+    }
+  }
+  return m;
+}
+const burdenOf=code=>S.cpRates[code]!=null?S.cpRates[code].rate:S.cpDefault;
+async function saveCpRate(code,v){
+  const rate=v===''?null:Math.min(100,Math.max(0,parseFloat(v)));
+  try{
+    const d=await getJSON(WORKER+'/settle-coupon-rate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,rate})});
+    if(d.saved) S.cpRates[code]=d.saved; else delete S.cpRates[code];
+    rebuild(); render();
+  }catch(e){ alert('쿠폰 부담율을 저장하지 못했습니다: '+e.message); }
+}
+function cpBox(){
+  const c=S.cp; if(!c) return '';
+  if(c.loading) return `<div class="st-stat">쿠폰 쓴 주문 불러오는 중… ${c.done}/${c.total}건</div>`;
+  if(c.err) return `<div class="st-stat err">쿠폰을 불러오지 못했습니다: ${esc(c.err.message)} <button class="st-dl" data-a="cpload">다시 불러오기</button></div>`;
+  if(!c.names.length) return '<div class="st-stat">이 달에 쿠폰을 쓴 주문이 없습니다.</div>';
+  const used=Object.values(S.cpMap).reduce((t,v)=>t+v,0);
+  return `<div class="st-stat" style="margin:0 0 var(--s3)"><b>쿠폰 적용</b> — 체크한 쿠폰만 정산에 반영합니다. 정산금액 = (합계 − 쿠폰 × 공급사 부담율) × (1 − 수수료율)
+    <div>${c.names.map(x=>`<label style="display:inline-flex;gap:6px;align-items:center;margin:6px 16px 0 0"><input type="checkbox" data-a="cpsel" data-n="${esc(x.name)}" ${S.cpSel.includes(x.name)?'checked':''}> ${esc(x.name||'(이름 없는 쿠폰)')} · ${x.orders}건 · ${n(x.amount)}원</label>`).join('')}</div>
+    <div style="margin-top:8px">기본 부담율 <input class="st-in rate" data-a="cpdef" type="number" min="0" max="100" step="1" value="${S.cpDefault}">% — 공급사별 값을 안 넣은 곳에 씁니다 (0% = 쿠폰을 PB 가 전부 부담)${c.failed?` · <span style="color:var(--down)">쿠폰 조회 실패 ${c.failed}건</span>`:''}</div>
+    ${S.cpSel.length?`<div class="st-sub">고른 쿠폰 합계 ${n(used)}원 (공급사에 붙은 금액)</div>`:''}</div>`;
 }
 // 담당자 공급사만, 공급사별로 묶는다
 // 위탁 정산이라 ①부터 거래처 LIST 계약 형태가 위탁(또는 '매입 + 위탁')인 공급사만 다룬다.
@@ -487,6 +551,7 @@ function reconWorkbook(){
 // ---------- ③ 정산 ----------
 function rebuild(){
   if(!S.sales||!S.sup){ S.recon=null; S.groups=[]; return; }
+  S.cpMap=cpnMap();
   const byOrder=new Map();
   for(const l of (S.c24?S.c24.lines:[])) (byOrder.get(l.order_id)||byOrder.set(l.order_id,[]).get(l.order_id)).push(l);
   const unmatched={};
@@ -551,7 +616,13 @@ function compute(g){
   if(!s.doc){ blocking.push('doc'); issues.push('정산 서류 없음'); }
   // 과세 구분을 못 정한 행은 그 업체의 정산 서류를 따른다(계산서 = 면세, 그 외 = 과세)
   const defTax=/^계산서/.test(String(s.doc||''))?'면세':'과세';
-  const items=g.rows.map(r=>{const tot=r.tot!=null?r.tot:r.qty*r.price; return {...r,tot,tax:r.tax||defTax,taxGuess:!r.tax,settle:rate==null?null:Math.round(tot*(1-rate))};});
+  // 쿠폰: 주문 × 공급사의 쿠폰 금액을 그 주문의 첫 줄에 한 번만 붙인다. 공급사 부담율만큼만 정가에서 뺀다.
+  const burden=burdenOf(s.code), cpSeen=new Set();
+  const items=g.rows.map(r=>{
+    const tot=r.tot!=null?r.tot:r.qty*r.price;
+    let cpn=0;
+    if(r.order&&!r.adj&&!cpSeen.has(r.order)){ cpSeen.add(r.order); cpn=Math.round((S.cpMap[r.order+'|'+s.code]||0)*burden/100); if(tot>0) cpn=Math.min(cpn,tot); }
+    return {...r,tot,cpn,tax:r.tax||defTax,taxGuess:!r.tax,settle:rate==null?null:Math.round((tot-cpn)*(1-rate))};});
   // 주문당 배송비: 화면에서 넣은 값 → 거래처 LIST → 카페24 공급사 배송비 정책 순
   const fee=g.feeOverride!=null?g.feeOverride:(s.fee!=null?s.fee:c24Fee(s.code));
   // 업체 배송인데 어디에도 배송비가 없으면 배송비 행이 통째로 빠진다 → 알리고 표에서 바로 넣게 한다(막지는 않는다)
@@ -568,6 +639,7 @@ function compute(g){
     for(const o of byOrder.values()){ const on=!g.shipOff[o.order], f=on?fee:0; ships.push({...o,on,qty:f>0?1:0,fee:f}); }
   }
   const sum=(a,k)=>a.reduce((t,x)=>t+x[k],0);
+  const cpnF=sum(items,'cpn');
   const saleQ=sum(items,'qty'), saleF=sum(items,'tot'), shipQ=sum(ships,'qty'), shipF=sum(ships,'fee');
   // 요율이 없으면 정산금액·지급계를 비운다(0 으로 채우지 않는다 — 기존엔 0원으로 나가 실제 지급액이 틀렸다)
   const saleG=rate==null?null:sum(items,'settle');
@@ -578,7 +650,7 @@ function compute(g){
     return {n:a.length,saleQ:q,saleF:f,saleG:gv,total:tt,supply:sp,tax:tt==null?null:tt-sp}; };
   const byTax={과세:part('과세'),면세:part('면세')}, mixed=byTax.과세.n>0&&byTax.면세.n>0, guessed=items.filter(x=>x.taxGuess).length;
   if(mixed&&guessed) issues.push(`과세·면세 못 가린 품목 ${guessed}건 — ${defTax}로 넣음`);
-  return {rate,fee,items,ships,saleQ,saleF,saleG,shipQ,shipF,totalF:saleF+shipF,total,supply,tax:total==null?null:total-supply,byTax,mixed,guessed,issues,blocking};
+  return {rate,fee,items,ships,cpnF,burden,saleQ,saleF,saleG,shipQ,shipF,totalF:saleF+shipF,total,supply,tax:total==null?null:total-supply,byTax,mixed,guessed,issues,blocking};
 }
 const FILL=c=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+c}});
 const NUMF='#,##0';
@@ -592,7 +664,7 @@ function settleWorkbook(g){
   const total=(label,q,f,gv)=>{const r=line([label,'','',q,'',f,gv,'']); [1,4,6,7].forEach(i=>{r.getCell(i).font={bold:true};}); return r;};
   head(['일자','품목코드','품명 및 규격','수량','개당 소비자가','합 계','정산금액','비고']);
   const v=x=>x==null?'':x;   // 요율 미확정이면 정산금액 칸을 비운다
-  const itemLine=it=>line([it.voucher,it.code,it.name,it.qty,it.price,it.tot,v(it.settle),[it.adj?(it.memo||'대조에서 수정'):'',c.mixed&&it.taxGuess?'과세 구분 확인':''].filter(Boolean).join(' · ')]);
+  const itemLine=it=>line([it.voucher,it.code,it.name,it.qty,it.price,it.tot,v(it.settle),[it.adj?(it.memo||'대조에서 수정'):'',it.cpn?`쿠폰 −${n(it.cpn)}원 (공급사 부담 ${c.burden}%)`:'',c.mixed&&it.taxGuess?'과세 구분 확인':''].filter(Boolean).join(' · ')]);
   if(c.mixed){
     // 과세·면세가 섞인 업체: 블록을 나눠 각각 판매 계를 낸다(세금계산서 / 계산서 금액이 바로 보이게)
     for(const t of ['과세','면세']){ const b=c.byTax[t]; if(!b.n) continue;
@@ -764,11 +836,11 @@ function step3(){
   if(!on) body='<div class="st-lock">② 이카운트 대조를 먼저 하세요.</div>';
   else{
     const ok=ready(), bad=S.recon.rows.filter(open_).length;
-    body=`<div class="st-bar"><span class="st-note" style="margin:0">업체명을 누르면 품목·배송비가 펼쳐집니다. 수수료율·배송비는 이번 정산에만 적용되고 시트는 그대로입니다.</span><span class="sp"></span>
+    body=`${cpBox()}<div class="st-bar"><span class="st-note" style="margin:0">업체명을 누르면 품목·배송비가 펼쳐집니다. 수수료율·배송비는 이번 정산에만 적용되고 시트는 그대로입니다.</span><span class="sp"></span>
       <button class="go" data-a="zip" ${ok.length?'':'disabled'}>정산서 ${ok.length}개 ZIP · ${n(ok.reduce((t,g)=>t+(g.calc.total||0),0))}원</button></div>
       ${bad?`<div class="st-stat err" style="margin:0 0 var(--s3)">② 대조에 처리 안 한 불일치 ${bad}건이 남아 있습니다. 확인 후 받으세요.</div>`:''}
-      <div class="st-scroll"><table class="st-t"><thead><tr><th class="l"></th><th class="l">공급사</th><th class="l">정산 서류</th><th>수수료</th><th>품목</th><th>판매 합계</th><th>주문당 배송비</th><th>지급계</th><th></th></tr></thead>
-      <tbody>${S.groups.length?S.groups.map(groupRow).join(''):'<tr><td class="l" colspan="9" style="color:var(--muted)">이 담당자의 위탁 공급사 판매가 이카운트 파일에 없습니다.</td></tr>'}</tbody></table></div>
+      <div class="st-scroll"><table class="st-t"><thead><tr><th class="l"></th><th class="l">공급사</th><th class="l">정산 서류</th><th>수수료</th><th>품목</th><th>판매 합계</th><th>주문당 배송비</th><th>쿠폰 부담율</th><th>지급계</th><th></th></tr></thead>
+      <tbody>${S.groups.length?S.groups.map(groupRow).join(''):'<tr><td class="l" colspan="10" style="color:var(--muted)">이 담당자의 위탁 공급사 판매가 이카운트 파일에 없습니다.</td></tr>'}</tbody></table></div>
       ${S.buyIn.length?`<p class="st-note">매입 계약이라 뺀 공급사: ${S.buyIn.map(b=>`${esc(b.sup.name)}(${b.rows}행)`).join(', ')}</p>`:''}
       <p class="st-note">정산금액 = 수량 × 정가 × (1 − 수수료율) · 배송비는 주문번호당 1건(시트 값, 비어 있으면 표에서 입력 — 이번 정산에만 적용) · 특정 주문을 빼려면 업체명을 눌러 주문별로 끄세요 · 세금계산서 업체는 공급가액·세액 포함 · 과세·면세가 섞인 업체는 정산서에 블록을 나눠 세금계산서(과세+배송비)·계산서(면세) 금액을 따로 적습니다(구분은 같은 주문의 카페24 품목 기준)</p>`;
   }
@@ -791,6 +863,8 @@ function groupRow(g,i){
     <td>${c.items.length}</td><td>${n(c.saleF)}</td>
     <td><input class="st-in fee" data-a="fee" data-i="${i}" type="number" step="100" min="0" value="${c.fee??''}" placeholder="없음" aria-label="${esc(g.sup.name)} 주문당 배송비">원
       <div class="st-sub">${c.fee==null?'배송비 행 없음':`${c.ships.filter(o=>o.on&&o.fee>0).length}건 · ${n(c.shipF)}원`}</div>${feePolicy(g)}</td>
+    <td><input class="st-in rate" data-a="cprate" data-i="${i}" type="number" step="1" min="0" max="100" value="${S.cpRates[g.sup.code]!=null?S.cpRates[g.sup.code].rate:''}" placeholder="${S.cpDefault}" aria-label="${esc(g.sup.name)} 쿠폰 부담율">%
+      ${c.cpnF?`<div class="st-sub">쿠폰 −${n(c.cpnF)}원 반영</div>`:''}${!c.cpnF&&S.cpSel.length&&Object.keys(S.cpMap).some(k=>k.endsWith('|'+g.sup.code))&&S.cpRates[g.sup.code]==null?'<div class="st-sub">쿠폰 있음 · 부담율 입력</div>':''}</td>
     <td>${c.total==null?'<span class="st-badge st-warn" style="margin:0">요율 입력 필요</span>':`<b>${n(c.total)}</b>`}</td>
     <td><button class="st-dl" data-a="one" data-i="${i}">xlsx</button></td>
   </tr>${open?detailRow(g,i):''}`;
@@ -806,13 +880,13 @@ function feePolicy(g){
 }
 function detailRow(g,i){
   const c=g.calc, s=g.sup;
-  const items=c.items.map(it=>`<tr><td>${esc(it.voucher)}</td><td>${esc(it.name)}</td><td>${it.tax}${it.taxGuess&&c.mixed?'<span class="st-badge st-warn" style="margin:0 0 0 4px">추정</span>':''}</td><td class="r">${it.qty}</td><td class="r">${n(it.price)}</td><td class="r">${n(it.tot)}</td><td class="r">${n(it.settle)}</td></tr>`).join('');
+  const items=c.items.map(it=>`<tr><td>${esc(it.voucher)}</td><td>${esc(it.name)}</td><td>${it.tax}${it.taxGuess&&c.mixed?'<span class="st-badge st-warn" style="margin:0 0 0 4px">추정</span>':''}</td><td class="r">${it.qty}</td><td class="r">${n(it.price)}</td><td class="r">${n(it.tot)}</td><td class="r">${it.cpn?'−'+n(it.cpn):''}</td><td class="r">${n(it.settle)}</td></tr>`).join('');
   const ships=c.ships.length?c.ships.map(o=>`<tr class="${o.on?'':'off'}"><td><label><input type="checkbox" data-a="ship" data-i="${i}" data-o="${esc(o.order)}" ${o.on?'checked':''}> ${esc(o.order)}</label></td><td>${esc(o.voucher)} · ${esc(o.cust)}${o.memo?` <span style="color:var(--muted)">(${esc(o.memo)})</span>`:''}</td><td class="r">${n(o.amount)}</td><td class="r">${n(o.fee)}</td></tr>`).join('')
     :`<tr><td colspan="4" style="color:var(--muted)">${c.fee==null?'배송비 없음 (시트에 배송비가 비어 있음)':'주문번호가 있는 행이 없습니다'}</td></tr>`;
-  return `<tr class="st-detail"><td></td><td colspan="8">
+  return `<tr class="st-detail"><td></td><td colspan="9">
     <div class="st-meta"><span>${esc(s.code)}</span><span>${esc(s.type||'계약형태 미기재')} · ${esc(s.method||'배송방식 미기재')}</span>
       <span>시트 배송비 ${s.fee!=null?n(s.fee)+'원':esc(s.feeRaw||'없음')}</span><span>${esc(s.policy||'배송비 정책 없음')}</span></div>
-    <table class="st-mini"><thead><tr><th>일자</th><th>품명</th><th>구분</th><th class="r">수량</th><th class="r">정가</th><th class="r">합계</th><th class="r">정산금액</th></tr></thead><tbody>${items}</tbody></table>
+    <table class="st-mini"><thead><tr><th>일자</th><th>품명</th><th>구분</th><th class="r">수량</th><th class="r">정가</th><th class="r">합계</th><th class="r">쿠폰</th><th class="r">정산금액</th></tr></thead><tbody>${items}</tbody></table>
     <table class="st-mini"><thead><tr><th>주문번호 (체크 해제하면 배송비 제외)</th><th>일자 · 고객</th><th class="r">주문 금액</th><th class="r">배송비</th></tr></thead><tbody>${ships}</tbody></table>
   </td></tr>`;
 }
@@ -824,6 +898,7 @@ async function loadSheet(refresh){
     const d=await getJSON(WORKER+'/settle'+(refresh?'?refresh=1':''));
     S.sheet=d; S.sup=parseSuppliers(d.sheets);
     try{ S.ovr=(await getJSON(WORKER+'/supplier-map')).overrides||{}; }catch(e){ S.ovr=S.ovr||{}; }
+    try{ S.cpRates=(await getJSON(WORKER+'/settle-coupon-rate')).rates||{}; }catch(e){ S.cpRates=S.cpRates||{}; }
   }catch(e){ S.sheetErr=e; }
   rebuild(); render();
 }
@@ -857,10 +932,12 @@ function wire(root){
     if(t.id==='stMonth'||t.id==='stMgr'){
       S.month=$('stMonth').value; S.mgr=$('stMgr').value; loadEdits();
       // 월·담당자가 바뀌면 ①부터 다시. 이카운트 파일은 월이 같으면 그대로 둔다
-      if(S.c24&&S.c24.month!==S.month){ S.c24=null; S.sales=null; S.salesName=''; }
+      if(S.c24&&S.c24.month!==S.month){ S.c24=null; S.sales=null; S.salesName=''; S.cp=null; S.cpSel=[]; S.cpMap={}; }
       S.groups=[]; rebuild(); render(); return;
     }
     if(t.id==='stSalesFile'){ const f=t.files[0]; if(f) onSalesFile(f); t.value=''; return; }
+    if(a==='cpsel'){ const nm=t.dataset.n; S.cpSel=t.checked?[...new Set([...S.cpSel,nm])]:S.cpSel.filter(x=>x!==nm); rebuild(); render(); return; }
+    if(a==='cpdef'){ S.cpDefault=Math.min(100,Math.max(0,parseFloat(t.value)||0)); rebuild(); render(); return; }
     if(a==='map'){ const code=(t.value.match(/S0\w+$/)||[])[0]; if(code&&S.sup.byCode[code]) saveMap(t.dataset.b,code); return; }
     if(a==='ecq'||a==='eca'){
       const e=(S.edits[t.dataset.k] ||= {});
@@ -878,6 +955,7 @@ function wire(root){
     else if(a==='rate'){ const v=t.value===''?null:parseFloat(t.value)/100; g.rateOverride=v===g.sup.rate?null:v; g.calc=compute(g); if(v!=null) g.include=true; }
     else if(a==='fee'){ g.feeOverride=t.value===''?null:parseFloat(t.value); g.calc=compute(g); }
     else if(a==='ship'){ g.shipOff[t.dataset.o]=!t.checked; g.calc=compute(g); }
+    else if(a==='cprate') return saveCpRate(g.sup.code,t.value);
     else return;
     render();
   });
@@ -886,6 +964,7 @@ function wire(root){
     const a=t.dataset.a;
     const busy=async(fn)=>{const txt=t.textContent;t.disabled=true;t.textContent='만드는 중…';try{await fn();}catch(err){alert('파일을 만들지 못했습니다: '+err.message);}finally{t.disabled=false;t.textContent=txt;}};
     if(a==='c24') return loadC24();
+    if(a==='cpload') return loadCoupons();
     if(a==='sheet') return loadSheet(true);
     if(a==='c24dl') return busy(()=>saveWorkbook(c24Workbook(),`카페24판매_${fileTag()}.xlsx`));
     if(a==='recondl') return busy(()=>saveWorkbook(reconWorkbook(),`이카운트대조_${fileTag()}.xlsx`));
@@ -913,5 +992,5 @@ window.loadSettleTab=async function(el){
   await loadSheet(false);
 };
 // 테스트용
-window.__settle={S,parseSuppliers,parseSales,rebuild,settleWorkbook,fileName,reconcile};
+window.__settle={S,cpnMap,compute,parseSuppliers,parseSales,rebuild,settleWorkbook,fileName,reconcile};
 })();

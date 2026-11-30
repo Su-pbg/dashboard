@@ -1654,6 +1654,35 @@ ${docs.map((d, i) => `[${i}]\n${d}`).join("\n---\n")}`;
         return json({ error: "지원하지 않는 메서드" }, 405);
       }
 
+      // [2026-11-30] 위탁 정산 쿠폰 부담율 — 공급사코드별로 따로 저장한다(팀 공유). {code: {rate: 0~100}}
+      //   /supplier-map 과 같은 방식(맵 전체를 키 하나에). 정산 화면에서 입력하고 다음 달에도 그대로 쓴다.
+      if (url.pathname === "/settle-coupon-rate") {
+        const kv0 = env.CAFE24_TOKEN_KV;
+        if (!kv0) return json({ error: "KV 가 연결돼 있지 않습니다" }, 503);
+        const KEY = "settlecoupon:rate:v1";
+        if (request.method === "GET") {
+          const raw = await kv0.get(KEY);
+          return json({ rates: raw ? JSON.parse(raw) : {} });
+        }
+        if (request.method === "POST") {
+          let b = {};
+          try { b = await request.json(); } catch (e) { /* 본문 없음 */ }
+          const code = String(b.code || "").trim();
+          if (!/^[A-Za-z0-9_-]{1,32}$/.test(code)) return json({ error: "공급사코드가 올바르지 않습니다" }, 400);
+          const raw = await kv0.get(KEY);
+          const map = raw ? JSON.parse(raw) : {};
+          if (b.remove === true || b.rate == null || b.rate === "") delete map[code];
+          else {
+            const r = Number(b.rate);
+            if (!isFinite(r) || r < 0 || r > 100) return json({ error: "부담율은 0~100 사이여야 합니다" }, 400);
+            map[code] = { rate: Math.round(r * 10) / 10, at: new Date(Date.now() + 9 * 3600 * 1e3).toISOString().slice(0, 10) };
+          }
+          await kv0.put(KEY, JSON.stringify(map));
+          return json({ ok: true, code, saved: map[code] || null, count: Object.keys(map).length });
+        }
+        return json({ error: "지원하지 않는 메서드" }, 405);
+      }
+
       // ===== 이카운트 판매 입력: 판매입력 파일 이력 · 보관 =====
       // [2026-10-14] 데일리 전표 생성에서 만든 판매입력 엑셀을 날짜별로 남기고 다시 받을 수 있게 한다.
       //   이력은 대상 날짜의 달마다 따로 둔다(ecsales:log:YYYY-MM) — 화면은 그 달 것만 부른다. 이력은 지우지 않는다.
@@ -2336,6 +2365,36 @@ ${docs.map((d, i) => `[${i}]\n${d}`).join("\n---\n")}`;
       // 들어오는데 이름이 없어 작가관별 성과를 읽을 수 없었다. 스토어프론트 API 는
       // client-id 만으로 카테고리를 내주므로 관리자 스코프가 필요 없다.
       // 쿠폰 원장 — 카페24 관리자 쿠폰 API. 진단용으로 먼저 열어 본다(되면 KPI 시트 '7. 쿠폰' 에 붙인다).
+      // [2026-11-30] 위탁 정산 쿠폰 반영 — 주문 단건 조회로 쿠폰명·쿠폰별 금액·적용 품목(order_item_code)을 준다.
+      //   목록 조회엔 coupons 가 안 와서(CHANGELOG 2026-07-30) 단건 조회뿐이다. 무료 플랜 서브요청 50 때문에 한 번에 40건까지 —
+      //   화면이 40건씩 나눠 부른다. 응답엔 고객 정보가 없다(주문번호·쿠폰·품목 금액만).
+      if (q.get("tab") === "ordercoupons") {
+        const tok = await getCafe24AccessToken(env);
+        if (!tok) return json({ error: "cafe24 인증 실패" }, 200);
+        const mallId = env.CAFE24_MALL_ID;
+        const ids = String(q.get("ids") || "").split(",").map((x) => x.trim()).filter((x) => /^\d{8}-\d{7}$/.test(x)).slice(0, 40);
+        const n = (v) => { const x = Number(String(v == null ? "" : v).replace(/,/g, "")); return isFinite(x) ? x : 0; };
+        const out = [], failed = [];
+        for (const id of ids) {
+          try {
+            const j = await cafe24Get(mallId, tok, `orders/${id}?embed=items,coupons`, false, env);
+            const o = j.order || {};
+            out.push({
+              order_id: id,
+              coupons: (o.coupons || []).map((c) => ({
+                name: String(c.coupon_name || "").trim(), code: c.coupon_code || "", percent: n(c.coupon_percent),
+                value: n(c.coupon_value), item_code: c.order_item_code || ""
+              })),
+              items: (o.items || []).map((it) => ({
+                item_code: it.order_item_code || "", product_no: it.product_no, qty: n(it.quantity),
+                sale: (n(it.product_price) + n(it.option_price)) * n(it.quantity), coupon: n(it.coupon_discount_price)
+              })),
+              coupon_total: n((o.actual_order_amount || {}).coupon_discount_price)
+            });
+          } catch (e) { failed.push({ order_id: id, error: String(e.message || e).slice(0, 120) }); }
+        }
+        return json({ orders: out, failed }, 200);
+      }
       if (q.get("tab") === "couponlist") {
         const tok = await getCafe24AccessToken(env);
         if (!tok) return json({ error: "cafe24 인증 실패" }, 200);
@@ -2734,6 +2793,7 @@ ${docs.map((d, i) => `[${i}]\n${d}`).join("\n---\n")}`;
               cancel_done: String(it.refund_date || it.return_confirmed_date || it.cancel_date || "").slice(0, 10),
               // [2026-10-14] 전표 입력 대조 — 이카운트 품목코드는 옵션마다 다르다(카페24 상품 1개 ↔ 이카운트 품목 여러 개).
               //   variant_code = 카페24 옵션별 품목코드(P000…A 형태), option_value = 옵션 표기
+              item_code: it.order_item_code || "",
               variant_code: it.variant_code || "",
               option_value: it.option_value || it.option_value_default || ""
             };
