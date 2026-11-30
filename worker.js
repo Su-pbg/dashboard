@@ -2408,10 +2408,62 @@ ${docs.map((d, i) => `[${i}]\n${d}`).join("\n---\n")}`;
         try {
           const j2 = await cafe24Get(mallId, tok, path, false, env, false);
           const key = Object.keys(j2)[0];
+          if (q.get("raw") === "1") return json({ ok: true, path, raw: JSON.stringify(j2).slice(0, 6000) });   // 단건 응답(혜택 상세 등) 확인용
           const arr = Array.isArray(j2[key]) ? j2[key] : [];
           return json({ ok: true, path, key, n: arr.length, fields: arr[0] ? Object.keys(arr[0]) : [], sample: arr.slice(0, 2) });
         } catch (e) {
           return json({ error: String(e.message || e), path }, 200);
+        }
+      }
+      // [2026-12-01] 위탁 정산 — 프로모션이 어느 혜택(기간 할인)에서 나왔는지 맞춰 보려고 혜택의 대상 상품·할인율을 준다.
+      //   카페24 혜택 목록엔 상품이 없어 혜택 상세(benefits/{no}.period_sale.product_list)를 하나씩 읽는다 → 무료 플랜 subrequest 50 한도 때문에
+      //   한 번에 30개씩만 읽고 KV(benefits:det:v1, 1일)에 쌓는다. 응답 {done:false, remaining} 이면 화면이 같은 요청을 다시 보낸다.
+      //   GET tab=benefits&from=YYYY-MM-DD&to=YYYY-MM-DD[&nocache=1] → {done, remaining, benefits:[{no,name,start,end,rate,products}]}  (읽기 전용)
+      if (q.get("tab") === "benefits") {
+        const tok = await getCafe24AccessToken(env);
+        if (!tok) return json({ error: "cafe24 인증 실패" }, 200);
+        const kv0 = env.CAFE24_TOKEN_KV, mallId = env.CAFE24_MALL_ID;
+        const from = q.get("from") || "", to = q.get("to") || "9999-12-31";
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return json({ error: "from 이 올바르지 않습니다" }, 400);
+        const nocache = q.get("nocache") === "1";
+        try {
+          let list = null;
+          if (kv0 && !nocache) { try { const c = await kv0.get("benefits:list:v1"); if (c) list = JSON.parse(c); } catch (e) {} }
+          if (!list) {
+            list = [];
+            for (let off = 0; off < 1000; off += 100) {
+              const j = await cafe24Get(mallId, tok, `benefits?shop_no=1&limit=100&offset=${off}`, false, env, false);
+              const a = j.benefits || [];
+              for (const b of a) list.push({ no: b.benefit_no, name: String(b.benefit_name || "").trim(), type: b.benefit_type, start: String(b.benefit_start_date || "").slice(0, 16), end: String(b.benefit_end_date || "").slice(0, 16) });
+              if (a.length < 100) break;
+            }
+            if (kv0) await kv0.put("benefits:list:v1", JSON.stringify(list), { expirationTtl: 6 * 3600 });
+          }
+          const want = list.filter((b) => b.type === "DP" && b.start && b.start.slice(0, 10) <= to && (!b.end || b.end.slice(0, 10) >= from));
+          let det = {};
+          if (kv0 && !nocache) { try { const c = await kv0.get("benefits:det:v1"); if (c) det = JSON.parse(c); } catch (e) {} }
+          const todo = want.filter((b) => !det[b.no]);
+          const BATCH = 30;
+          let fetched = 0;
+          for (let i = 0; i < Math.min(todo.length, BATCH); i += 5) {
+            await Promise.all(todo.slice(i, Math.min(i + 5, BATCH)).map(async (b) => {
+              for (let t = 0; t < 2; t++) {
+                try {
+                  const j = await cafe24Get(mallId, tok, `benefits/${b.no}?shop_no=1`, false, env, false);
+                  const ps = (j.benefit && j.benefit.period_sale) || null;
+                  det[b.no] = { r: ps ? parseFloat(ps.discount_value) || 0 : null, p: ps && Array.isArray(ps.product_list) ? ps.product_list.map(Number) : [] };
+                  fetched++; return;
+                } catch (e) { /* 한 번 더 */ }
+              }
+            }));
+          }
+          if (kv0 && fetched) await kv0.put("benefits:det:v1", JSON.stringify(det), { expirationTtl: 86400 });
+          const remaining = want.filter((b) => !det[b.no]).length;
+          if (remaining) return json({ done: false, remaining, total: want.length });
+          const benefits = want.filter((b) => det[b.no].r != null).map((b) => ({ no: b.no, name: b.name, start: b.start, end: b.end, rate: det[b.no].r, products: det[b.no].p }));
+          return json({ done: true, remaining: 0, total: want.length, benefits });
+        } catch (e) {
+          return json({ error: String(e.message || e) }, 200);
         }
       }
       if (q.get("tab") === "catnames") {
@@ -2766,6 +2818,7 @@ ${docs.map((d, i) => `[${i}]\n${d}`).join("\n---\n")}`;
             const vat = net - supply;
             const row = {
               date: String(o.order_date || "").slice(0, 10),
+              time: String(o.order_date || "").slice(11, 16),   // 혜택 시작·종료 시각과 맞춰 보는 용도
               order_id: o.order_id,
               product_no: it.product_no,
               product_name: it.product_name || it.product_name_default || "",
@@ -2774,6 +2827,7 @@ ${docs.map((d, i) => `[${i}]\n${d}`).join("\n---\n")}`;
               qty, sale, disc, supply, vat, net,
               // [2026-11-30] 위탁 정산용 프로모션·자체 할인 = 상품 추가할인 + 앱 상품할인 + 마켓 할인. 쿠폰은 줄마다 중복 표기라 뺀다.
               promo: n(it.additional_discount_price) + n(it.app_item_discount_amount) + n(it.market_discount_amount),
+              promo_add: n(it.additional_discount_price), promo_app: n(it.app_item_discount_amount), promo_mkt: n(it.market_discount_amount),   // 출처 확인용
               // [2026-10-12] cost = cafe24 supply_price × 수량.
               //   ⚠ 원가로 쓰면 안 된다. 실측(2026-08·2025-08 전수): 등록된 행만 봐도
               //      cost/net 이 99.8% · 105.6% 로 나온다 — 판매가와 거의 같은 값이다.
