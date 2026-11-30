@@ -1659,17 +1659,18 @@ ${docs.map((d, i) => `[${i}]\n${d}`).join("\n---\n")}`;
       if (url.pathname === "/settle-coupon-rate") {
         const kv0 = env.CAFE24_TOKEN_KV;
         if (!kv0) return json({ error: "KV 가 연결돼 있지 않습니다" }, 503);
-        const KEY = "settlecoupon:rate:v1";
+        const KEY = "settlecoupon:rate:v1", KEY_PROMO = "settlepromo:rate:v1";   // 쿠폰·프로모션 부담율은 종류별로 따로 둔다
         if (request.method === "GET") {
-          const raw = await kv0.get(KEY);
-          return json({ rates: raw ? JSON.parse(raw) : {} });
+          const raw = await kv0.get(KEY), rawP = await kv0.get(KEY_PROMO);
+          return json({ rates: raw ? JSON.parse(raw) : {}, promoRates: rawP ? JSON.parse(rawP) : {} });
         }
         if (request.method === "POST") {
           let b = {};
           try { b = await request.json(); } catch (e) { /* 본문 없음 */ }
           const code = String(b.code || "").trim();
           if (!/^[A-Za-z0-9_-]{1,32}$/.test(code)) return json({ error: "공급사코드가 올바르지 않습니다" }, 400);
-          const raw = await kv0.get(KEY);
+          const KK = b.kind === "promo" ? KEY_PROMO : KEY;
+          const raw = await kv0.get(KK);
           const map = raw ? JSON.parse(raw) : {};
           if (b.remove === true || b.rate == null || b.rate === "") delete map[code];
           else {
@@ -1677,8 +1678,8 @@ ${docs.map((d, i) => `[${i}]\n${d}`).join("\n---\n")}`;
             if (!isFinite(r) || r < 0 || r > 100) return json({ error: "부담율은 0~100 사이여야 합니다" }, 400);
             map[code] = { rate: Math.round(r * 10) / 10, at: new Date(Date.now() + 9 * 3600 * 1e3).toISOString().slice(0, 10) };
           }
-          await kv0.put(KEY, JSON.stringify(map));
-          return json({ ok: true, code, saved: map[code] || null, count: Object.keys(map).length });
+          await kv0.put(KK, JSON.stringify(map));
+          return json({ ok: true, kind: b.kind === "promo" ? "promo" : "coupon", code, saved: map[code] || null, count: Object.keys(map).length });
         }
         return json({ error: "지원하지 않는 메서드" }, 405);
       }
@@ -2771,6 +2772,8 @@ ${docs.map((d, i) => `[${i}]\n${d}`).join("\n---\n")}`;
               supplier_id: it.supplier_id || it.supplier_code || "",
               supplier_name: it.supplier_name || "",
               qty, sale, disc, supply, vat, net,
+              // [2026-11-30] 위탁 정산용 프로모션·자체 할인 = 상품 추가할인 + 앱 상품할인 + 마켓 할인. 쿠폰은 줄마다 중복 표기라 뺀다.
+              promo: n(it.additional_discount_price) + n(it.app_item_discount_amount) + n(it.market_discount_amount),
               // [2026-10-12] cost = cafe24 supply_price × 수량.
               //   ⚠ 원가로 쓰면 안 된다. 실측(2026-08·2025-08 전수): 등록된 행만 봐도
               //      cost/net 이 99.8% · 105.6% 로 나온다 — 판매가와 거의 같은 값이다.
