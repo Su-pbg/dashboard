@@ -10,6 +10,18 @@
 
 ---
 
+## 2026-11-30 — 위탁 정산에 프로모션·자체 할인 반영 (쿠폰과 부담율 따로)
+**배포:** `worker.js`(Cloudflare), `settle-tab.js`(Pages)
+
+- 상품에 직접 붙은 할인(카페24 `additional_discount_price` + 앱 상품할인 + 마켓 할인)도 쿠폰처럼 공급사 부담율만큼 정산에서 뺀다. 정산금액 = (합계 − 쿠폰 × 쿠폰 부담율 − 프로모션 × 프로모션 부담율) × (1 − 수수료율)
+- 부담율은 쿠폰·프로모션을 **따로** 공급사마다 저장한다(KV `settlecoupon:rate:v1` · `settlepromo:rate:v1`). 기본 0% = PB 가 전부 부담이라 입력하기 전엔 전과 같은 금액이다.
+- 워커: 주문 줄에 `promo` 필드 추가, `/settle-coupon-rate` 에 `kind:"promo"` 와 GET 의 `promoRates` 추가.
+- 줄별 `promo` 는 쿠폰을 뺀 값이라 쿠폰과 겹쳐 빼지 않는다. 한 줄에서 쿠폰+프로모션이 줄 금액을 넘지 않게 한다.
+- ⚠ 실데이터로는 아직 안 봤다: 블프가 `additional_discount_price` 로 오는지, 쿠폰과 겹치는지 11월 주문으로 확인이 필요하다.
+- 점검: `node test_settle_promo.mjs`(11) · `node test_settle_coupon.mjs`(13)
+
+---
+
 ## 2026-11-30
 
 ### 위탁 정산 — 쿠폰 반영 (홍영주 요청, 블프 쿠폰)
