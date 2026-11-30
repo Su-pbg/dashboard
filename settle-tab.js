@@ -106,6 +106,7 @@ const S={
   edits:{},                                          // ② 행별 처리·메모 {'주문번호|공급사코드': {res, memo}}
   brandOf:{}, ship:{},                               // 카페24 상품번호 → 브랜드, 공급사코드 → 카페24 배송비 정책
   groups:[], unmatched:[], buyIn:[], open:null,      // ③ 정산
+  bf:null,                                           // 프로모션 혜택 확인 {loading,err,benefits,remaining}
   cp:null, cpSel:[], cpRates:{}, cpDefault:0, cpMap:{}, pmRates:{}, pmDefault:0, pmMap:{},   // 프로모션(상품 추가할인 등): 공급사별 부담율(KV)·기본 부담율·주문|공급사 → 금액 / 쿠폰: 주문별 쿠폰(워커 ordercoupons) · 고른 쿠폰명 · 공급사별 부담율(KV) · 기본 부담율 · 주문|공급사 → 쿠폰 금액
 };
 
@@ -276,7 +277,65 @@ async function loadC24(){
   }catch(e){ S.c24=null; S.c24Err=e; }
   S.c24Loading=false;
   rebuild(); render();
+  loadBenefits();
   // [2026-11-30] 쿠폰은 쓰지 않기로 했다(팀: 쿠폰 말고 기간 할인 건이 많다) — 쿠폰 조회·화면은 끈다. 코드(loadCoupons·cpnMap)는 되살릴 수 있게 남겨 둔다.
+}
+// ---------- 프로모션 혜택 확인 ----------
+// [2026-12-01] 줄에 붙은 프로모션이 카페24 혜택(기간 할인)에서 나온 게 맞는지 본다. 혜택 상품·할인율은 워커 tab=benefits 가 준다(30개씩 읽어 쌓음).
+//   일치 = 주문 시각에 걸려 있던 혜택의 상품·할인율이 주문 할인율과 같다 / 할인율 다름 = 혜택은 걸렸는데 율이 다르다(혜택을 중간에 고쳤을 수 있다) / 혜택 없음.
+//   정산 금액은 바꾸지 않는다. 확인할 줄만 가려낸다.
+function benefitCheck(lines,benefits){
+  const out={ok:[],app:[],diff:[],none:[]};
+  for(const l of lines){
+    if(!l.ok||!(l.promo>0)||!(l.sale>0)) continue;
+    const dt=l.date+'T'+(l.time||'00:00'), rate=l.promo/l.sale*100, pno=Number(l.product_no);
+    const hit=benefits.filter(b=>b.start.slice(0,16)<=dt&&(!b.end||b.end.slice(0,16)>=dt)&&b.products.includes(pno));
+    const m=hit.find(b=>Math.abs(b.rate-rate)<1.5);
+    if(m){ out.ok.push({l,rate,b:m}); continue; }
+    // 앱으로 만든 프로모션(앱 상품할인)이 겹친 줄: 그걸 뺀 기간 할인율이 혜택과 맞으면 일치로 보되 따로 센다
+    const rateAdd=l.promo_add!=null?l.promo_add/l.sale*100:null, ma=l.promo_app>0&&rateAdd!=null?hit.find(b=>Math.abs(b.rate-rateAdd)<1.5):null;
+    if(ma) out.app.push({l,rate,b:ma}); else if(hit.length) out.diff.push({l,rate,hit}); else out.none.push({l,rate});
+  }
+  return out;
+}
+async function loadBenefits(){
+  if(!S.c24) return;
+  const {from,to}=monthRange(S.month), mo=S.month;
+  const b=S.bf={loading:true,err:null,benefits:null,remaining:null,month:mo};
+  render();
+  try{
+    for(let i=0;i<30;i++){
+      const d=await getJSON(`${WORKER}/?bs=${from}&be=${to}&as=${from}&ae=${to}&tab=benefits&from=${from}&to=${to}`);
+      if(S.bf!==b) return;   // 월이 바뀌어 새로 불러오는 중이면 이 결과는 버린다
+      if(d.error) throw new Error(d.error);
+      b.remaining=d.remaining; if(d.done){ b.benefits=d.benefits; break; }
+      render();
+    }
+    if(!b.benefits) throw new Error('혜택을 다 읽지 못했습니다. 다시 불러오세요.');
+  }catch(e){ b.err=e; }
+  b.loading=false; render();
+}
+function bfBox(){
+  const b=S.bf; if(!b||!S.c24) return '';
+  const head='<b>프로모션 혜택 확인</b> — 줄마다 붙은 프로모션이 카페24 혜택(기간 할인)과 맞는지 봐요. 정산 금액은 그대로이고, 확인할 줄만 가려내요.';
+  if(b.loading) return `<div class="st-stat" style="margin:var(--s3) 0">${head}<div class="st-sub">혜택 읽는 중…${b.remaining?` (남은 ${b.remaining}개)`:''}</div></div>`;
+  if(b.err) return `<div class="st-stat err" style="margin:var(--s3) 0">혜택을 불러오지 못했습니다: ${esc(b.err.message)} <button class="st-dl" data-a="bfload">다시 불러오기</button></div>`;
+  const mine=S.c24.lines.filter(l=>inMgr(l.supplier_id)&&isConsign(l.supplier_id));
+  const r=benefitCheck(mine,b.benefits), sum=a=>a.reduce((t,x)=>t+x.l.promo,0);
+  if(!r.ok.length&&!r.app.length&&!r.diff.length&&!r.none.length) return '';
+  const rows=[...r.diff.map(x=>({...x,st:'diff'})),...r.none.map(x=>({...x,st:'none'}))].slice(0,300);
+  const row=x=>`<tr><td class="l">${esc(x.l.date)} ${esc(x.l.time||'')}</td><td class="l">${esc(x.l.supplier_name||x.l.supplier_id)}</td><td class="l">${esc(x.l.product_name)}</td><td class="r">${Math.round(x.rate*10)/10}%</td><td class="r">${n(x.l.promo)}${x.l.promo_app>0?`<div class="st-sub">앱 할인 ${n(x.l.promo_app)}원 포함</div>`:''}</td>
+    <td class="l">${x.st==='diff'?`<span class="st-badge st-warn" style="margin:0">혜택과 할인율 다름</span> ${x.hit.map(h=>`${esc(h.name)} (${h.rate}%)`).join(' · ')}<div class="st-sub">혜택을 중간에 고쳤을 수 있어요 — 확인 필요</div>`:'<span class="st-badge st-warn" style="margin:0">걸린 혜택 없음</span><div class="st-sub">확인 필요</div>'}</td></tr>`;
+  const by={}; for(const x of [...r.ok,...r.app]){ const k=x.b.no; (by[k] ||= {name:x.b.name,rate:x.b.rate,n:0,p:0}); by[k].n++; by[k].p+=x.l.promo; }
+  const byRows=Object.values(by).sort((a,c)=>c.p-a.p);
+  return `<div class="st-stat" style="margin:var(--s3) 0">${head}
+    <div class="st-kpis" style="margin-top:8px">
+      <div class="st-kpi"><div class="l">혜택과 일치</div><div class="n ok">${n(r.ok.length)}줄</div><div class="st-sub">${n(sum(r.ok))}원</div></div>
+      ${r.app.length?`<div class="st-kpi"><div class="l">일치 (앱 프로모션 포함)</div><div class="n ok">${n(r.app.length)}줄</div><div class="st-sub">${n(sum(r.app))}원</div></div>`:''}
+      <div class="st-kpi"><div class="l">할인율 다름 · 확인 필요</div><div class="n ${r.diff.length?'warn':''}">${n(r.diff.length)}줄</div><div class="st-sub">${n(sum(r.diff))}원</div></div>
+      <div class="st-kpi"><div class="l">걸린 혜택 없음 · 확인 필요</div><div class="n ${r.none.length?'warn':''}">${n(r.none.length)}줄</div><div class="st-sub">${n(sum(r.none))}원</div></div></div>
+    ${rows.length?`<div class="st-scroll" style="margin-top:8px"><table class="st-mini"><thead><tr><th class="l">주문 일시</th><th class="l">공급사</th><th class="l">상품</th><th class="r">주문 할인율</th><th class="r">프로모션</th><th class="l">혜택</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>${r.diff.length+r.none.length>300?`<div class="st-sub">앞 300줄만 보여요 (전체 ${n(r.diff.length+r.none.length)}줄)</div>`:''}`:''}
+    ${byRows.length?`<details style="margin-top:8px"><summary>일치한 줄을 혜택별로 보기 (${byRows.length}개 혜택)</summary><table class="st-mini"><thead><tr><th class="l">혜택</th><th class="r">할인율</th><th class="r">줄</th><th class="r">프로모션</th></tr></thead><tbody>${byRows.map(x=>`<tr><td class="l">${esc(x.name)}</td><td class="r">${x.rate}%</td><td class="r">${n(x.n)}</td><td class="r">${n(x.p)}</td></tr>`).join('')}</tbody></table></details>`:''}</div>`;
 }
 // ---------- 쿠폰 ----------
 // [2026-11-30] 쿠폰을 쓴 주문만 카페24 단건 조회(워커 tab=ordercoupons, 40건씩)로 쿠폰명·쿠폰별 금액·적용 품목을 받는다.
@@ -760,6 +819,7 @@ function step1(){
       <div class="st-scroll"><table class="st-t"><thead><tr><th class="l">공급사</th><th class="l">계약</th><th class="l">정산 서류</th><th>수수료율</th><th>주문 줄</th><th>주문</th><th>수량</th><th>상품구매금액</th><th>매출(할인 후)</th><th>취소 수량</th></tr></thead><tbody>
       ${sups.map(row).join('')}
       </tbody></table></div>
+      ${bfBox()}
       ${buys.length||unknown.length?`<p class="st-note" style="margin-top:var(--s3)">제외: ${buys.length?`매입 계약 ${buys.length}곳(${buys.map(x=>esc(contractName(x))).join(', ')})`:''}${buys.length&&unknown.length?' · ':''}${unknown.length?`<span style="color:var(--down)">계약 형태 미기재 ${unknown.length}곳 — 거래처 LIST 확인 필요(${unknown.map(x=>esc(contractName(x))).join(', ')})</span>`:''}</p>`:''}`;
   }
   return `<div class="st-card"><h2><span class="st-step">1</span>카페24 판매 현황</h2>
@@ -984,6 +1044,7 @@ function wire(root){
     const busy=async(fn)=>{const txt=t.textContent;t.disabled=true;t.textContent='만드는 중…';try{await fn();}catch(err){alert('파일을 만들지 못했습니다: '+err.message);}finally{t.disabled=false;t.textContent=txt;}};
     if(a==='c24') return loadC24();
     if(a==='cpload') return loadCoupons();
+    if(a==='bfload') return loadBenefits();
     if(a==='sheet') return loadSheet(true);
     if(a==='c24dl') return busy(()=>saveWorkbook(c24Workbook(),`카페24판매_${fileTag()}.xlsx`));
     if(a==='recondl') return busy(()=>saveWorkbook(reconWorkbook(),`이카운트대조_${fileTag()}.xlsx`));
@@ -1011,5 +1072,5 @@ window.loadSettleTab=async function(el){
   await loadSheet(false);
 };
 // 테스트용
-window.__settle={S,cpnMap,promoMap,compute,parseSuppliers,parseSales,rebuild,settleWorkbook,fileName,reconcile};
+window.__settle={S,cpnMap,promoMap,benefitCheck,compute,parseSuppliers,parseSales,rebuild,settleWorkbook,fileName,reconcile};
 })();
