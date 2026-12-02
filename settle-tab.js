@@ -381,7 +381,7 @@ function cpnMap(){
 }
 const burdenOf=code=>S.cpRates[code]!=null?S.cpRates[code].rate:S.cpDefault;
 // [2026-12-02] 프로모션 부담은 혜택(프로모션)마다 다르다: 공급사 × 혜택 별로 "업체 부담 할인 %" 를 넣는다(워커 KV settlebenefit:rate:v1, 키 "공급사코드|혜택번호").
-//   그 혜택에 걸린 줄의 합계(sale) × 율 을 정산에서 뺀다. 카페24 실제 할인액과는 무관한 정한 비율이다. 혜택에 안 걸린 줄·율을 안 넣은 혜택은 0.
+//   그 혜택에 걸린 줄의 할인액(promo) × 율 을 정산에서 뺀다. 100 = 할인액 전부를 업체가 부담(보통 이 방식). 혜택에 안 걸린 줄·율을 안 넣은 혜택은 0.
 function lineBenefit(l,benefits){
   const dt=l.date+'T'+(l.time||'00:00'), rate=l.promo/l.sale*100, pno=Number(l.product_no);
   const hit=benefits.filter(b=>b.start.slice(0,16)<=dt&&(!b.end||b.end.slice(0,16)>=dt)&&b.products.includes(pno));
@@ -397,7 +397,7 @@ function promoMap(){
     if(!l.ok||!(l.promo>0)||!(l.sale>0)) continue;
     const b=lineBenefit(l,B); if(!b) continue;
     const r=S.pmBen[benKey(l.supplier_id,b.no)]; if(!r||!(r.rate>0)) continue;
-    const k=l.order_id+'|'+l.supplier_id; m[k]=(m[k]||0)+Math.round(l.sale*r.rate/100);
+    const k=l.order_id+'|'+l.supplier_id; m[k]=(m[k]||0)+Math.round(l.promo*r.rate/100);
   }
   return m;
 }
@@ -413,23 +413,23 @@ async function saveCpRate(code,v,kind){
 function pmBox(){
   if(!S.c24) return '';
   const B=S.bf&&S.bf.benefits;
-  const head='<b>프로모션 업체 부담</b> — 프로모션(카페24 혜택)마다 업체가 부담하는 할인율을 넣어요. 그 혜택에 걸린 줄의 합계 × 율이 정산에서 빠져요. 정산금액 = (합계 − 업체 부담 할인 − 쿠폰) × (1 − 수수료율). 비워 두면 0%(업체 부담 없음)예요.';
+  const head='<b>프로모션 업체 부담</b> — 프로모션(카페24 혜택)마다 할인액 중 업체가 부담하는 비율을 넣어요. 100 = 할인액 전부를 업체가 부담, 비우면 0(PB 부담). 정산금액 = (합계 − 업체 부담 할인액 − 쿠폰) × (1 − 수수료율)';
   if(!B) return `<div class="st-stat" style="margin:0 0 var(--s3)">${head}<div class="st-sub">${S.bf&&S.bf.loading?'혜택 읽는 중…':'혜택을 읽으면 여기서 정할 수 있어요.'}</div></div>`;
   const by={};
   for(const l of S.c24.lines){
     if(!l.ok||!(l.promo>0)||!(l.sale>0)||!inMgr(l.supplier_id)||!isConsign(l.supplier_id)) continue;
     const b=lineBenefit(l,B); if(!b) continue;
-    const k=benKey(l.supplier_id,b.no); const x=(by[k] ||= {k,sup:l.supplier_name||l.supplier_id,b,n:0,sale:0});
-    x.n++; x.sale+=l.sale;
+    const k=benKey(l.supplier_id,b.no); const x=(by[k] ||= {k,sup:l.supplier_name||l.supplier_id,b,n:0,sale:0,promo:0});
+    x.n++; x.sale+=l.sale; x.promo+=l.promo;
   }
   const rows=Object.values(by).sort((a,c)=>a.sup.localeCompare(c.sup,'ko')||c.sale-a.sale);
   if(!rows.length) return '';
   const cut=Math.min(rows.length,400);
-  const row=x=>{ const r=S.pmBen[x.k]; const amt=r&&r.rate>0?Math.round(x.sale*r.rate/100):0;
-    return `<tr><td class="l">${esc(x.sup)}</td><td class="l">${esc(x.b.name)}<div class="st-sub">${esc(x.b.start.slice(0,10))} ~ ${esc((x.b.end||'').slice(0,10))} · 혜택 ${x.b.rate}%</div></td><td class="r">${n(x.n)}</td><td class="r">${n(x.sale)}</td>
-      <td class="r"><input class="st-in rate" data-a="pbrate" data-k="${esc(x.k)}" type="number" step="1" min="0" max="100" value="${r?r.rate:''}" placeholder="0" aria-label="${esc(x.sup)} ${esc(x.b.name)} 업체 부담 할인율"> %</td><td class="r">${amt?'−'+n(amt):'—'}</td></tr>`; };
+  const row=x=>{ const r=S.pmBen[x.k]; const amt=r&&r.rate>0?Math.round(x.promo*r.rate/100):0;
+    return `<tr><td class="l">${esc(x.sup)}</td><td class="l">${esc(x.b.name)}<div class="st-sub">${esc(x.b.start.slice(0,10))} ~ ${esc((x.b.end||'').slice(0,10))} · 혜택 ${x.b.rate}%</div></td><td class="r">${n(x.n)}</td><td class="r">${n(x.sale)}</td><td class="r">${n(x.promo)}</td>
+      <td class="r"><input class="st-in rate" data-a="pbrate" data-k="${esc(x.k)}" type="number" step="1" min="0" max="100" value="${r?r.rate:''}" placeholder="0" aria-label="${esc(x.sup)} ${esc(x.b.name)} 업체 부담 비율"> %</td><td class="r">${amt?'−'+n(amt):'—'}</td></tr>`; };
   return `<div class="st-stat" style="margin:0 0 var(--s3)">${head}
-    <div class="st-scroll" style="margin-top:8px"><table class="st-mini"><thead><tr><th class="l">공급사</th><th class="l">프로모션(혜택)</th><th class="r">줄</th><th class="r">합계</th><th class="r">업체 부담 할인</th><th class="r">차감</th></tr></thead><tbody>${rows.slice(0,cut).map(row).join('')}</tbody></table></div>${rows.length>cut?`<div class="st-sub">앞 ${cut}개만 보여요 (전체 ${rows.length}개)</div>`:''}</div>`;
+    <div class="st-scroll" style="margin-top:8px"><table class="st-mini"><thead><tr><th class="l">공급사</th><th class="l">프로모션(혜택)</th><th class="r">줄</th><th class="r">합계</th><th class="r">할인액</th><th class="r">업체 부담 %</th><th class="r">차감</th></tr></thead><tbody>${rows.slice(0,cut).map(row).join('')}</tbody></table></div>${rows.length>cut?`<div class="st-sub">앞 ${cut}개만 보여요 (전체 ${rows.length}개)</div>`:''}</div>`;
 }
 function cpBox(){
   const c=S.cp; if(!c) return '';

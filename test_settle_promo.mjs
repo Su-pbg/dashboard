@@ -32,17 +32,17 @@ S.bf = { benefits: BEN };
 S.pmBen = {};
 eq('율을 안 넣으면 0', promoMap(), {});
 
-S.pmBen = { 'S0000A|100': { rate: 7 } };
+S.pmBen = { 'S0000A|100': { rate: 100 } };
 let pm = promoMap();
-eq('블프에만 7%: 60,000 × 7% = 4,200 (행사 30% 줄은 안 뺀다)', pm, { [O1 + '|S0000A']: 4200 });
-S.pmBen = { 'S0000A|100': { rate: 7 }, 'S0000A|200': { rate: 50 } };
-eq('혜택마다 따로: 4,200 + 10,000×50%', promoMap(), { [O1 + '|S0000A']: 9200 });
-S.pmBen = { 'S0000A|100': { rate: 7 } };
+eq('블프 100%: 할인액 4,200 전부 (행사 30% 줄은 안 뺀다)', pm, { [O1 + '|S0000A']: 4200 });
+S.pmBen = { 'S0000A|100': { rate: 100 }, 'S0000A|200': { rate: 50 } };
+eq('혜택마다 따로: 4,200 + 3,000×50%', promoMap(), { [O1 + '|S0000A']: 5700 });
+S.pmBen = { 'S0000A|100': { rate: 100 } };
 eq('다른 공급사 줄은 영향 없다', promoMap()[O1 + '|S0000B'], undefined);
 S.c24.lines[0].date = '2026-11-10';
 eq('혜택 기간 밖 주문은 안 뺀다', promoMap(), {});
 S.c24.lines[0].date = '2026-11-21';
-eq('56,900원 7% → 정산(25%) 39,688', Math.round((56900 - Math.round(56900 * 7 / 100)) * 0.75), 39688);
+
 
 const sup = { code: 'S0000A', name: '공급사A', rate: 0.5, doc: '세금계산서', type: '위탁', method: '', fee: null, feeRaw: '', policy: '' };
 const rows = () => [{ voucher: 'v1', order: O1, code: 'X', name: '상품', qty: 1, price: 60000, tot: 60000, tax: '과세' }, { voucher: 'v2', order: O1, code: 'Y', name: '상품2', qty: 1, price: 10000, tot: 10000, tax: '과세' }];
@@ -52,18 +52,20 @@ S.ship = {}; S.cpMap = {}; S.cpRates = {}; S.cpDefault = 0;
 S.pmBen = {};
 let c = run();
 eq('율 없음은 기존과 같다', [c.items[0].pmn, c.items[0].settle, c.saleG], [0, 30000, 35000]);
-S.pmBen = { 'S0000A|100': { rate: 7 } };
+S.pmBen = { 'S0000A|100': { rate: 100 } };
 c = run();
-eq('7%: (60,000−4,200)×50%', [c.items[0].pmn, c.items[0].settle], [4200, 27900]);
+eq('100%: (60,000−4,200)×50%', [c.items[0].pmn, c.items[0].settle], [4200, 27900]);
 eq('주문의 첫 줄에만', [c.items[1].pmn, c.items[1].settle], [0, 5000]);
 eq('합계', [c.pmnF, c.saleG], [4200, 32900]);
 
 S.cpMap = { [O1 + '|S0000A']: 6000 };
 S.cpRates = { S0000A: { rate: 100 } };
-c = run(); eq('쿠폰 100% · 혜택 7%: (60,000−6,000−4,200)×50%', [c.items[0].cpn, c.items[0].pmn, c.items[0].settle], [6000, 4200, 24900]);
+c = run(); eq('쿠폰 100% · 혜택 100%: (60,000−6,000−4,200)×50%', [c.items[0].cpn, c.items[0].pmn, c.items[0].settle], [6000, 4200, 24900]);
 
 S.pmBen = { 'S0000A|100': { rate: 100 } }; S.cpMap = { [O1 + '|S0000A']: 50000 };
-c = run(); eq('합쳐도 줄 금액까지만', [c.items[0].cpn, c.items[0].pmn, c.items[0].settle], [50000, 10000, 0]);
+c = run(); eq('합쳐도 줄 금액까지만', [c.items[0].cpn, c.items[0].pmn, c.items[0].settle], [50000, 4200, 2900]);
+S.pmBen = { 'S0000A|100': { rate: 50 } }; S.cpMap = {};
+c = run(); eq('50%: 할인액 4,200의 절반', [c.items[0].pmn, c.items[0].settle], [2100, 28950]);
 
 console.log(bad ? `FAIL ${bad}건 (통과 ${ok})` : `PASS — ${ok} 통과`);
 process.exit(bad ? 1 : 0);
