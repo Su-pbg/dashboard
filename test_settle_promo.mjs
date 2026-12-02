@@ -35,29 +35,27 @@ S.ship = {}; S.cpMap = {}; S.pmMap = pm; S.cpRates = {}; S.cpDefault = 0; S.pmRa
 let c = run();
 eq('부담율 0% 는 기존과 같다', [c.items[0].pmn, c.items[0].settle, c.saleG], [0, 30000, 35000]);
 
-S.pmRates = { S0000A: { rate: 100 } };
+// [2026-12-02] 부담율은 "업체 부담 할인율": 줄 합계 × 율 (카페24 실제 할인액과 무관)
+S.pmRates = { S0000A: { rate: 7 } };
 c = run();
-eq('프로모션 100%: (60,000−7,000)×50%', [c.items[0].pmn, c.items[0].settle], [7000, 26500]);
-eq('프로모션은 주문의 첫 줄에만', [c.items[1].pmn, c.items[1].settle], [0, 5000]);
-eq('합계', [c.pmnF, c.saleG], [7000, 31500]);
+eq('7%: 60,000→4,200 차감, (60,000−4,200)×50%', [c.items[0].pmn, c.items[0].settle], [4200, 27900]);
+eq('모든 줄에 붙는다 (10,000→700)', [c.items[1].pmn, c.items[1].settle], [700, 4650]);
+eq('합계', [c.pmnF, c.saleG], [4900, 32550]);
+eq('56,900원 7% → 3,983 차감 → 정산 (25%)', Math.round((56900 - Math.round(56900 * 7 / 100)) * 0.75), 39688);
 
-// 종류별로 따로: 쿠폰 0%·프로모션 100%, 반대, 둘 다
 S.cpMap = { [O1 + '|S0000A']: 6000 };
-S.cpRates = {}; S.pmRates = { S0000A: { rate: 100 } };
-c = run(); eq('쿠폰 0% · 프로모션 100%', [c.items[0].cpn, c.items[0].pmn, c.items[0].settle], [0, 7000, 26500]);
-S.cpRates = { S0000A: { rate: 100 } }; S.pmRates = {};
-c = run(); eq('쿠폰 100% · 프로모션 0%', [c.items[0].cpn, c.items[0].pmn, c.items[0].settle], [6000, 0, 27000]);
-S.cpRates = { S0000A: { rate: 100 } }; S.pmRates = { S0000A: { rate: 50 } };
-c = run(); eq('쿠폰 100% · 프로모션 50%: (60,000−6,000−3,500)×50%', [c.items[0].cpn, c.items[0].pmn, c.items[0].settle], [6000, 3500, 25250]);
+S.cpRates = {}; S.pmRates = { S0000A: { rate: 7 } };
+c = run(); eq('쿠폰 0% · 업체 부담 7%', [c.items[0].cpn, c.items[0].pmn, c.items[0].settle], [0, 4200, 27900]);
+S.cpRates = { S0000A: { rate: 100 } };
+c = run(); eq('쿠폰 100% · 업체 부담 7%: (60,000−6,000−4,200)×50%', [c.items[0].cpn, c.items[0].pmn, c.items[0].settle], [6000, 4200, 24900]);
 
-// 기본 부담율
 S.cpRates = {}; S.pmRates = {}; S.pmDefault = 20;
-c = run(); eq('프로모션 기본 20%', [c.items[0].pmn, c.items[0].settle], [1400, 29300]);
+c = run(); eq('기본 20%', [c.items[0].pmn, c.items[0].settle], [12000, 24000]);
 
-// 둘을 합쳐도 줄 금액을 넘지 않는다
-S.cpMap = { [O1 + '|S0000A']: 50000 }; S.pmMap = { [O1 + '|S0000A']: 50000 };
+// 합쳐도 줄 금액을 넘지 않는다
+S.cpMap = { [O1 + '|S0000A']: 50000 };
 S.cpRates = { S0000A: { rate: 100 } }; S.pmRates = { S0000A: { rate: 100 } };
 c = run(); eq('합쳐도 줄 금액까지만', [c.items[0].cpn, c.items[0].pmn, c.items[0].settle], [50000, 10000, 0]);
 
-console.log(`${bad ? 'FAIL' : 'PASS'} — ${ok} 통과${bad ? `, ${bad} 실패` : ''}`);
+console.log(bad ? `FAIL ${bad}건 (통과 ${ok})` : `PASS — ${ok} 통과`);
 process.exit(bad ? 1 : 0);
