@@ -401,7 +401,7 @@ function pmBox(){
   const used=Object.values(S.pmMap).reduce((t,v)=>t+v,0);
   if(!used) return '';
   return `<div class="st-stat" style="margin:0 0 var(--s3)"><b>프로모션·자체 할인</b> — 상품에 직접 붙은 할인(카페24 추가할인·앱 상품할인·마켓 할인)이에요. 정산금액 = (합계 − 프로모션 × 공급사 부담율) × (1 − 수수료율)
-    <div style="margin-top:8px">기본 부담율 <input class="st-in rate" data-a="pmdef" type="number" min="0" max="100" step="1" value="${S.pmDefault}">% — 공급사별 값을 안 넣은 곳에 씁니다 (0% = PB 가 전부 부담)</div>
+    <div style="margin-top:8px">기본 부담율 <input class="st-in rate" data-a="pmdef" type="number" min="0" max="100" step="1" value="${S.pmDefault}">% — 공급사별 값을 안 넣은 곳에 씁니다 (0% = PB 가 전부 부담, 100% = 공급사가 전부 부담). 할인율이 아니라 할인액 중 공급사 몫이에요</div>
     <div class="st-sub">이 달 프로모션 합계 ${n(used)}원 (담당자 공급사 기준)</div></div>`;
 }
 function cpBox(){
@@ -916,7 +916,7 @@ function step3(){
     body=`${pmBox()}<div class="st-bar"><span class="st-note" style="margin:0">업체명을 누르면 품목·배송비가 펼쳐집니다. 수수료율·배송비는 이번 정산에만 적용되고 시트는 그대로입니다.</span><span class="sp"></span>
       <button class="go" data-a="zip" ${ok.length?'':'disabled'}>정산서 ${ok.length}개 ZIP · ${n(ok.reduce((t,g)=>t+(g.calc.total||0),0))}원</button></div>
       ${bad?`<div class="st-stat err" style="margin:0 0 var(--s3)">② 대조에 처리 안 한 불일치 ${bad}건이 남아 있습니다. 확인 후 받으세요.</div>`:''}
-      <div class="st-scroll"><table class="st-t"><thead><tr><th class="l"></th><th class="l">공급사</th><th class="l">정산 서류</th><th>수수료</th><th>품목</th><th>판매 합계</th><th>주문당 배송비</th><th>프로모션 부담율</th><th>지급계</th><th></th></tr></thead>
+      <div class="st-scroll"><table class="st-t"><thead><tr><th class="l"></th><th class="l">공급사</th><th class="l">정산 서류</th><th>수수료</th><th>품목</th><th>판매 합계</th><th>주문당 배송비</th><th>프로모션 공급사 부담율</th><th>지급계</th><th></th></tr></thead>
       <tbody>${S.groups.length?S.groups.map(groupRow).join(''):'<tr><td class="l" colspan="10" style="color:var(--muted)">이 담당자의 위탁 공급사 판매가 이카운트 파일에 없습니다.</td></tr>'}</tbody></table></div>
       ${S.buyIn.length?`<p class="st-note">매입 계약이라 뺀 공급사: ${S.buyIn.map(b=>`${esc(b.sup.name)}(${b.rows}행)`).join(', ')}</p>`:''}
       <p class="st-note">정산금액 = 수량 × 정가 × (1 − 수수료율) · 배송비는 주문번호당 1건(시트 값, 비어 있으면 표에서 입력 — 이번 정산에만 적용) · 특정 주문을 빼려면 업체명을 눌러 주문별로 끄세요 · 세금계산서 업체는 공급가액·세액 포함 · 과세·면세가 섞인 업체는 정산서에 블록을 나눠 세금계산서(과세+배송비)·계산서(면세) 금액을 따로 적습니다(구분은 같은 주문의 카페24 품목 기준)</p>`;
@@ -940,7 +940,8 @@ function groupRow(g,i){
     <td>${c.items.length}</td><td>${n(c.saleF)}</td>
     <td><input class="st-in fee" data-a="fee" data-i="${i}" type="number" step="100" min="0" value="${c.fee??''}" placeholder="없음" aria-label="${esc(g.sup.name)} 주문당 배송비">원
       <div class="st-sub">${c.fee==null?'배송비 행 없음':`${c.ships.filter(o=>o.on&&o.fee>0).length}건 · ${n(c.shipF)}원`}</div>${feePolicy(g)}</td>
-    <td><div><input class="st-in rate" data-a="pmrate" data-i="${i}" type="number" step="1" min="0" max="100" value="${S.pmRates[g.sup.code]!=null?S.pmRates[g.sup.code].rate:''}" placeholder="${S.pmDefault}" aria-label="${esc(g.sup.name)} 프로모션 부담율"> 프로모션 %</div>
+    <td><div><input class="st-in rate" data-a="pmrate" data-i="${i}" type="number" step="1" min="0" max="100" value="${S.pmRates[g.sup.code]!=null?S.pmRates[g.sup.code].rate:''}" placeholder="${S.pmDefault}" aria-label="${esc(g.sup.name)} 프로모션 부담율"> 공급사 부담 %</div>
+      <div class="st-sub">할인액 중 공급사가 떠안는 비율 (전부 부담 = 100)</div>
       ${c.pmnF?`<div class="st-sub">프로모션 −${n(c.pmnF)}원 반영</div>`:''}${!c.pmnF&&Object.keys(S.pmMap).some(k=>k.endsWith('|'+g.sup.code))&&S.pmRates[g.sup.code]==null?'<div class="st-sub">프로모션 있음 · 부담율 입력</div>':''}</td>
     <td>${c.total==null?'<span class="st-badge st-warn" style="margin:0">요율 입력 필요</span>':`<b>${n(c.total)}</b>`}</td>
     <td><button class="st-dl" data-a="one" data-i="${i}">xlsx</button></td>
