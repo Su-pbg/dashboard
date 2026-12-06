@@ -1,7 +1,7 @@
 {
   "shopName": "",
   "source": "GA4 (자동 연동)",
-  "updatedAt": "2026. 12. 5. AM 11:46:24",
+  "updatedAt": "2026. 12. 6. AM 11:05:19",
   "defaultPreset": "renewal",
   "presets": [
     {
@@ -193,66 +193,66 @@
     },
     "d7": {
       "label": "최근 7일",
-      "periodBefore": "2026-11-21 ~ 2026-11-27",
-      "periodAfter": "2026-11-28 ~ 2026-12-04",
+      "periodBefore": "2026-11-22 ~ 2026-11-28",
+      "periodAfter": "2026-11-29 ~ 2026-12-05",
       "kpis": [
         {
           "label": "세션(방문)",
-          "before": 28595,
-          "after": 28799,
+          "before": 29044,
+          "after": 27468,
           "unit": "count"
         },
         {
           "label": "신규 방문자",
-          "before": 18367,
-          "after": 18529,
+          "before": 19161,
+          "after": 17413,
           "unit": "count"
         },
         {
           "label": "상품상세 조회",
-          "before": 36463,
-          "after": 37730,
+          "before": 37223,
+          "after": 35500,
           "unit": "count"
         },
         {
           "label": "장바구니 담기",
-          "before": 1547,
-          "after": 1437,
+          "before": 1506,
+          "after": 1383,
           "unit": "count"
         },
         {
           "label": "구매",
-          "before": 219,
-          "after": 216,
+          "before": 224,
+          "after": 208,
           "unit": "count"
         }
       ],
       "funnel": [
         {
           "name": "방문",
-          "before": 28595,
-          "after": 28799
+          "before": 29044,
+          "after": 27468
         },
         {
           "name": "상품조회",
-          "before": 36463,
-          "after": 37730
+          "before": 37223,
+          "after": 35500
         },
         {
           "name": "장바구니 담기",
-          "before": 1547,
-          "after": 1437,
+          "before": 1506,
+          "after": 1383,
           "branch": true
         },
         {
           "name": "결제(주문서)",
-          "before": 1744,
-          "after": 1813
+          "before": 1717,
+          "after": 1720
         },
         {
           "name": "구매",
-          "before": 219,
-          "after": 216
+          "before": 224,
+          "after": 208
         }
       ],
       "pages": [
@@ -262,13 +262,13 @@
           "metrics": [
             {
               "label": "조회수",
-              "before": 11288,
-              "after": 11245
+              "before": 11527,
+              "after": 10835
             },
             {
               "label": "활성 사용자",
-              "before": 5809,
-              "after": 5472
+              "before": 5913,
+              "after": 5278
             }
           ],
           "note": "실제 메인인 <b>/art.html · /life.html</b> 합산."
@@ -279,13 +279,13 @@
           "metrics": [
             {
               "label": "조회수",
-              "before": 38752,
-              "after": 34607
+              "before": 37811,
+              "after": 32992
             },
             {
               "label": "활성 사용자",
-              "before": 7495,
-              "after": 6238
+              "before": 7260,
+              "after": 5985
             }
           ],
           "note": "상품 목록 페이지 트래픽."
@@ -296,13 +296,13 @@
           "metrics": [
             {
               "label": "조회수",
-              "before": 36463,
-              "after": 37730
+              "before": 37223,
+              "after": 35500
             },
             {
               "label": "활성 사용자",
-              "before": 11196,
-              "after": 12642
+              "before": 11868,
+              "after": 11890
             }
           ],
           "note": "상품 상세 조회."
@@ -313,13 +313,13 @@
           "metrics": [
             {
               "label": "조회수",
-              "before": 418,
-              "after": 261
+              "before": 425,
+              "after": 259
             },
             {
               "label": "활성 사용자",
-              "before": 229,
-              "after": 168
+              "before": 232,
+              "after": 163
             }
           ],
           "note": "검색 사용자 유입."
@@ -330,13 +330,13 @@
           "metrics": [
             {
               "label": "조회수",
-              "before": 3997,
-              "after": 4015
+              "before": 3968,
+              "after": 3742
             },
             {
               "label": "활성 사용자",
-              "before": 775,
-              "after": 766
+              "before": 764,
+              "after": 757
             }
           ],
           "note": "장바구니 도달."
@@ -347,13 +347,13 @@
           "metrics": [
             {
               "label": "조회수",
-              "before": 1744,
-              "after": 1813
+              "before": 1717,
+              "after": 1720
             },
             {
               "label": "활성 사용자",
-              "before": 643,
-              "after": 629
+              "before": 636,
+              "after": 609
             }
           ],
           "note": "결제 단계 도달. 구매 전환을 높이는 것이 과제."
@@ -362,66 +362,66 @@
     },
     "d28": {
       "label": "최근 28일",
-      "periodBefore": "2026-10-10 ~ 2026-11-06",
-      "periodAfter": "2026-11-07 ~ 2026-12-04",
+      "periodBefore": "2026-10-11 ~ 2026-11-07",
+      "periodAfter": "2026-11-08 ~ 2026-12-05",
       "kpis": [
         {
           "label": "세션(방문)",
-          "before": 120287,
-          "after": 172590,
+          "before": 120222,
+          "after": 169464,
           "unit": "count"
         },
         {
           "label": "신규 방문자",
-          "before": 82033,
-          "after": 124277,
+          "before": 81472,
+          "after": 122647,
           "unit": "count"
         },
         {
           "label": "상품상세 조회",
-          "before": 135535,
-          "after": 197766,
+          "before": 136502,
+          "after": 194504,
           "unit": "count"
         },
         {
           "label": "장바구니 담기",
-          "before": 5374,
-          "after": 7268,
+          "before": 5509,
+          "after": 7101,
           "unit": "count"
         },
         {
           "label": "구매",
-          "before": 537,
-          "after": 945,
+          "before": 552,
+          "after": 928,
           "unit": "count"
         }
       ],
       "funnel": [
         {
           "name": "방문",
-          "before": 120287,
-          "after": 172590
+          "before": 120222,
+          "after": 169464
         },
         {
           "name": "상품조회",
-          "before": 135535,
-          "after": 197766
+          "before": 136502,
+          "after": 194504
         },
         {
           "name": "장바구니 담기",
-          "before": 5374,
-          "after": 7268,
+          "before": 5509,
+          "after": 7101,
           "branch": true
         },
         {
           "name": "결제(주문서)",
-          "before": 4108,
-          "after": 7697
+          "before": 4208,
+          "after": 7578
         },
         {
           "name": "구매",
-          "before": 537,
-          "after": 945
+          "before": 552,
+          "after": 928
         }
       ],
       "pages": [
@@ -431,13 +431,13 @@
           "metrics": [
             {
               "label": "조회수",
-              "before": 43354,
-              "after": 47881
+              "before": 43490,
+              "after": 47522
             },
             {
               "label": "활성 사용자",
-              "before": 19496,
-              "after": 21799
+              "before": 19585,
+              "after": 21660
             }
           ],
           "note": "실제 메인인 <b>/art.html · /life.html</b> 합산."
@@ -448,13 +448,13 @@
           "metrics": [
             {
               "label": "조회수",
-              "before": 143282,
-              "after": 182135
+              "before": 147508,
+              "after": 176120
             },
             {
               "label": "활성 사용자",
-              "before": 23271,
-              "after": 32556
+              "before": 24618,
+              "after": 30939
             }
           ],
           "note": "상품 목록 페이지 트래픽."
@@ -465,13 +465,13 @@
           "metrics": [
             {
               "label": "조회수",
-              "before": 135535,
-              "after": 197766
+              "before": 136502,
+              "after": 194504
             },
             {
               "label": "활성 사용자",
-              "before": 42734,
-              "after": 76753
+              "before": 42095,
+              "after": 76142
             }
           ],
           "note": "상품 상세 조회."
@@ -482,13 +482,13 @@
           "metrics": [
             {
               "label": "조회수",
-              "before": 1023,
-              "after": 1169
+              "before": 1016,
+              "after": 1156
             },
             {
               "label": "활성 사용자",
-              "before": 510,
-              "after": 702
+              "before": 507,
+              "after": 694
             }
           ],
           "note": "검색 사용자 유입."
@@ -499,13 +499,13 @@
           "metrics": [
             {
               "label": "조회수",
-              "before": 8716,
-              "after": 16653
+              "before": 8901,
+              "after": 16429
             },
             {
               "label": "활성 사용자",
-              "before": 2134,
-              "after": 3170
+              "before": 2177,
+              "after": 3136
             }
           ],
           "note": "장바구니 도달."
@@ -516,13 +516,13 @@
           "metrics": [
             {
               "label": "조회수",
-              "before": 4108,
-              "after": 7697
+              "before": 4208,
+              "after": 7578
             },
             {
               "label": "활성 사용자",
-              "before": 1654,
-              "after": 2664
+              "before": 1675,
+              "after": 2626
             }
           ],
           "note": "결제 단계 도달. 구매 전환을 높이는 것이 과제."
@@ -532,36 +532,36 @@
     "month": {
       "label": "지난달 vs 이번달",
       "periodBefore": "2026-11-01 ~ 2026-11-30",
-      "periodAfter": "2026-12-01 ~ 2026-12-04",
+      "periodAfter": "2026-12-01 ~ 2026-12-05",
       "kpis": [
         {
           "label": "세션(방문)",
           "before": 181071,
-          "after": 16062,
+          "after": 18534,
           "unit": "count"
         },
         {
           "label": "신규 방문자",
           "before": 127967,
-          "after": 10158,
+          "after": 11755,
           "unit": "count"
         },
         {
           "label": "상품상세 조회",
           "before": 213859,
-          "after": 18640,
+          "after": 21758,
           "unit": "count"
         },
         {
           "label": "장바구니 담기",
           "before": 8671,
-          "after": 628,
+          "after": 771,
           "unit": "count"
         },
         {
           "label": "구매",
           "before": 1025,
-          "after": 87,
+          "after": 100,
           "unit": "count"
         }
       ],
@@ -569,28 +569,28 @@
         {
           "name": "방문",
           "before": 181071,
-          "after": 16062
+          "after": 18534
         },
         {
           "name": "상품조회",
           "before": 213859,
-          "after": 18640
+          "after": 21758
         },
         {
           "name": "장바구니 담기",
           "before": 8671,
-          "after": 628,
+          "after": 771,
           "branch": true
         },
         {
           "name": "결제(주문서)",
           "before": 8464,
-          "after": 664
+          "after": 781
         },
         {
           "name": "구매",
           "before": 1025,
-          "after": 87
+          "after": 100
         }
       ],
       "pages": [
@@ -601,12 +601,12 @@
             {
               "label": "조회수",
               "before": 52356,
-              "after": 6160
+              "after": 7173
             },
             {
               "label": "활성 사용자",
               "before": 23511,
-              "after": 3051
+              "after": 3569
             }
           ],
           "note": "실제 메인인 <b>/art.html · /life.html</b> 합산."
@@ -618,12 +618,12 @@
             {
               "label": "조회수",
               "before": 214829,
-              "after": 16494
+              "after": 19402
             },
             {
               "label": "활성 사용자",
               "before": 37881,
-              "after": 3136
+              "after": 3638
             }
           ],
           "note": "상품 목록 페이지 트래픽."
@@ -635,12 +635,12 @@
             {
               "label": "조회수",
               "before": 213859,
-              "after": 18640
+              "after": 21758
             },
             {
               "label": "활성 사용자",
               "before": 78491,
-              "after": 7047
+              "after": 8084
             }
           ],
           "note": "상품 상세 조회."
@@ -652,12 +652,12 @@
             {
               "label": "조회수",
               "before": 1274,
-              "after": 137
+              "after": 162
             },
             {
               "label": "활성 사용자",
               "before": 717,
-              "after": 88
+              "after": 102
             }
           ],
           "note": "검색 사용자 유입."
@@ -669,12 +669,12 @@
             {
               "label": "조회수",
               "before": 18319,
-              "after": 1529
+              "after": 1814
             },
             {
               "label": "활성 사용자",
               "before": 3578,
-              "after": 381
+              "after": 447
             }
           ],
           "note": "장바구니 도달."
@@ -686,12 +686,12 @@
             {
               "label": "조회수",
               "before": 8464,
-              "after": 664
+              "after": 781
             },
             {
               "label": "활성 사용자",
               "before": 2982,
-              "after": 286
+              "after": 330
             }
           ],
           "note": "결제 단계 도달. 구매 전환을 높이는 것이 과제."
