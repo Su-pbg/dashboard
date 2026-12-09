@@ -18,7 +18,7 @@ const ctx = {
 };
 vm.createContext(ctx);
 vm.runInContext(readFileSync(new URL('./settle-tab.js', import.meta.url), 'utf8'), ctx);
-const { S, compute } = ctx.window.__settle;
+const { S, compute, parseSales } = ctx.window.__settle;
 
 // ---------- 가짜 데이터 ----------
 const O1 = '20261120-0000001', O2 = '20261120-0000002';
@@ -68,6 +68,27 @@ eq('대조 차이 표시', [c.margin.mismatch, c.margin.c24Sale], [true, 200000]
 S.c24.lines = [{ order_id: O2, supplier_id: 'S0000A', ok: true, sale: 100000 }];
 c = run(mk('업체배송', 0.5), rows(O2, 100000));
 eq('같으면 표시 없음', c.margin.mismatch, false);
+
+// ---------- 배송비: 실결제 배송비가 있는 주문에만 ----------
+S.c24.orders = [{ order_id: O1, shipping_fee: 3000 }, { order_id: O2, shipping_fee: 0 }];
+S.c24.lines = [{ order_id: O1, supplier_id: 'S0000A', ok: true, sale: 1 }, { order_id: O2, supplier_id: 'S0000A', ok: true, sale: 1 }];
+const sup4 = { ...mk('업체배송', 0.5), fee: 4000 };
+c = run(sup4, [...rows(O1, 100000), ...rows(O2, 100000)]);
+eq('실결제 0원 주문은 배송비 없음', [c.ships.length, c.ships.filter(o => o.on).length, c.shipF, c.ships.find(o => o.order === O2).free], [2, 1, 4000, true]);
+S.c24.orders = [];
+c = run(sup4, [...rows(O1, 100000), ...rows(O2, 100000)]);
+eq('카페24 주문을 못 찾으면 예전처럼 부과', [c.ships.filter(o => o.on).length, c.shipF], [2, 8000]);
+
+// ---------- 이카운트 배송비 행은 판매가 아니다 ----------
+const hdr = ['일자', '품목코드', '품명 및 규격', '수량', '정가', '합 계', '고객명', '적요', '결제일'];
+const R = (v, code, name, q, p, o) => [v, code, name, q, p, q * p, '고객', '', o];
+ctx.XLSX = { utils: { sheet_to_json: () => [hdr,
+  R('11/05-56', 'OATCCRM0019', '세라믹몽 / 타원 수저받침', 4, 10000, O1),
+  R('11/05-56', 'ONLINE0013', '[온라인전용] 배송비 - 4,000', 1, 4000, O1),
+  R('11/06-61', '00001', '배송비', 1, 3000, O2),
+  R('11/07-01', 'OATCCRM0020', '세라믹몽 / 컵', 1, 12000, O2)] } };
+const ps = parseSales({ SheetNames: ['s'], Sheets: { s: {} } });
+eq('배송비 행은 읽지 않는다', [ps.rows.length, ps.shipSkipped, ps.rows.map(r => r.code)], [2, 2, ['OATCCRM0019', 'OATCCRM0020']]);
 
 console.log(`${bad ? 'FAIL' : 'PASS'} — ${ok} 통과${bad ? `, ${bad} 실패` : ''}`);
 process.exit(bad ? 1 : 0);

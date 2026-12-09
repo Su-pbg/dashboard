@@ -464,9 +464,12 @@ function parseSales(wb){
   c.o=bestN>=body.length*0.3?best:-1;
   const pm=rows.slice(0,h.idx).flat().join(' ').match(/(\d{4})\/(\d{2})\/\d{2}\s*~/);
   const at=(r,i)=>i<0?'':String(r[i]??'').trim();
-  const out=[];
+  const out=[]; let shipSkipped=0;
   for(const r of body){
     const code=at(r,c.code), name=at(r,c.name);
+    // [2026-12-10] 이카운트 '배송비 - 4,000'(ONLINE0013)·'배송비'(00001) 행은 상품이 아니다. 같은 주문에 공급사가 하나면 그 공급사 판매로 붙어
+    //   판매·정산금액이 부풀고 배송비 행과 이중으로 잡혔다(세라믹몽 +4,000, 온브릭스 +3,500). 배송비는 아래 compute 가 따로 정한다.
+    if(/^(\s*\[[^\]]*\]\s*)*배송비(\s|-|$)/.test(name)){ shipSkipped++; continue; }
     // 품목 자체가 '선수금'인 행: 실제 상품이 아니라 미리 받은 돈이다. 주문번호로만 카페24 와 맞추고 정산서엔 넣지 않는다.
     const prepay=/선수금/.test(code+' '+name);
     const price=Math.round(num(r[c.p])||0);
@@ -475,7 +478,7 @@ function parseSales(wb){
   }
   if(!out.length) throw new Error('판매 행을 하나도 읽지 못했습니다.');
   if(c.o<0) throw new Error('주문번호(예: 20260801-0000047) 열을 찾지 못했습니다. 카페24 와 주문번호로 대조해야 해서 이 열이 꼭 필요합니다.');
-  return {rows:out,month:pm?`${pm[1]}-${pm[2]}`:null};
+  return {rows:out,shipSkipped,month:pm?`${pm[1]}-${pm[2]}`:null};
 }
 // 상품명 "[온라인전용] 크놀라 / 데일리팩 [..]" → "크놀라"
 const brandOf=name=>name.replace(/^(\s*\[[^\]]*\]\s*)+/,'').split(/\s*\/\s*/)[0].trim();
@@ -737,7 +740,14 @@ function compute(g){
       const o=byOrder.get(it.order);
       if(o) o.amount+=it.tot; else byOrder.set(it.order,{order:it.order,voucher:it.voucher,cust:it.cust,memo:it.memo,amount:it.tot});
     }
-    for(const o of byOrder.values()){ const on=!g.shipOff[o.order], f=on?fee:0; ships.push({...o,on,qty:f>0?1:0,fee:f}); }
+    // [2026-12-10] 배송비는 고객이 실제로 낸 주문에만 붙는다(카페24 주문의 실결제 배송비 > 0). 전엔 모든 주문에 붙여서
+    //   무료배송으로 나간 주문(댄싱사이더 6.8만원, 플랫츠 등)까지 청구했다. 카페24 주문을 못 찾으면 예전처럼 붙인다.
+    const ord=new Map((S.c24&&S.c24.orders||[]).map(x=>[x.order_id,x]));
+    for(const o of byOrder.values()){
+      const co=ord.get(o.order), act=co&&co.shipping_fee!=null?Number(co.shipping_fee):null;
+      const free=act===0, on=!g.shipOff[o.order]&&!free, f=on?fee:0;
+      ships.push({...o,on,free,act,qty:f>0?1:0,fee:f});
+    }
   }
   const sum=(a,k)=>a.reduce((t,x)=>t+x[k],0);
   const cpnF=sum(items,'cpn'), pmnF=sum(items,'pmn');
@@ -993,9 +1003,9 @@ function feePolicy(g){
 function detailRow(g,i){
   const c=g.calc, s=g.sup;
   const items=c.items.map(it=>`<tr><td>${esc(it.voucher)}</td><td>${esc(it.name)}</td><td>${it.tax}${it.taxGuess&&c.mixed?'<span class="st-badge st-warn" style="margin:0 0 0 4px">추정</span>':''}</td><td class="r">${it.qty}</td><td class="r">${n(it.price)}</td><td class="r">${n(it.tot)}</td><td class="r">${it.pmn?'−'+n(it.pmn):''}</td><td class="r">${n(it.settle)}</td></tr>`).join('');
-  const ships=c.ships.length?c.ships.map(o=>`<tr class="${o.on?'':'off'}"><td><label><input type="checkbox" data-a="ship" data-i="${i}" data-o="${esc(o.order)}" ${o.on?'checked':''}> ${esc(o.order)}</label></td><td>${esc(o.voucher)} · ${esc(o.cust)}${o.memo?` <span style="color:var(--muted)">(${esc(o.memo)})</span>`:''}</td><td class="r">${n(o.amount)}</td><td class="r">${n(o.fee)}</td></tr>`).join('')
+  const ships=c.ships.length?c.ships.map(o=>`<tr class="${o.on?'':'off'}"><td><label><input type="checkbox" data-a="ship" data-i="${i}" data-o="${esc(o.order)}" ${o.on?'checked':''} ${o.free?'disabled':''}> ${esc(o.order)}</label>${o.free?' <span class="st-sub">실결제 배송비 0원 — 제외</span>':''}</td><td>${esc(o.voucher)} · ${esc(o.cust)}${o.memo?` <span style="color:var(--muted)">(${esc(o.memo)})</span>`:''}</td><td class="r">${n(o.amount)}</td><td class="r">${n(o.fee)}</td></tr>`).join('')
     :`<tr><td colspan="4" style="color:var(--muted)">${c.fee==null?'배송비 없음 (시트에 배송비가 비어 있음)':'주문번호가 있는 행이 없습니다'}</td></tr>`;
-  return `<tr class="st-detail"><td></td><td colspan="9">
+  return `<tr class="st-detail"><td></td><td colspan="10">
     <div class="st-meta"><span>${esc(s.code)}</span><span>${esc(s.type||'계약형태 미기재')} · ${esc(s.method||'배송방식 미기재')}</span>
       <span>시트 배송비 ${s.fee!=null?n(s.fee)+'원':esc(s.feeRaw||'없음')}</span><span>${esc(s.policy||'배송비 정책 없음')}</span></div>
     <table class="st-mini"><thead><tr><th>일자</th><th>품명</th><th>구분</th><th class="r">수량</th><th class="r">정가</th><th class="r">합계</th><th class="r">프로모션</th><th class="r">정산금액</th></tr></thead><tbody>${items}</tbody></table>
