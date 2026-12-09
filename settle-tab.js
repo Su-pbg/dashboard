@@ -684,6 +684,27 @@ function supTax(code){
   const ts=new Set(); for(const l of (S.c24?S.c24.lines:[])) if(l.supplier_id===code){ const t=lineTax(l); if(t) ts.add(t); }
   return ts.size===1?[...ts][0]:null;
 }
+// [2026-12-10] PB 배송은 우리가 택배비를 낸다 — 건당 4,000원(사용자 확인). 주문 하나에 공급사가 여럿이면 균등 분배한다.
+const PB_SHIP_COST=4000;
+const isPB=s=>/PB/i.test(String((s&&s.method)||''));
+// 우리 몫: 고객 실결제(정가 − 쿠폰 − 프로모션 전체) − 공급사 정산금액. PB 배송이면 받은 배송비 − 배송 원가를 더한다.
+function marginOf(code,s,items,saleF,saleG){
+  if(saleG==null) return null;
+  const seen=new Set(); let cpRaw=0, pmRaw=0, shipIn=0, shipCost=0, orders=0;
+  const pb=isPB(s);
+  for(const it of items){
+    if(!it.order||it.adj||seen.has(it.order)) continue; seen.add(it.order);
+    cpRaw+=S.cpMap[it.order+'|'+code]||0; pmRaw+=S.pmMap[it.order+'|'+code]||0;
+    if(pb&&S.c24){
+      const sups=new Set(S.c24.lines.filter(l=>l.order_id===it.order&&l.ok).map(l=>l.supplier_id)); const k=Math.max(1,sups.size);
+      const o=(S.c24.orders||[]).find(x=>x.order_id===it.order);
+      shipIn+=((o&&o.shipping_fee)||0)/k; shipCost+=PB_SHIP_COST/k; orders++;
+    }
+  }
+  cpRaw=Math.round(cpRaw); pmRaw=Math.round(pmRaw); shipIn=Math.round(shipIn); shipCost=Math.round(shipCost);
+  const net=saleF-cpRaw-pmRaw, ours=net-saleG, shipNet=shipIn-shipCost;
+  return {pb,orders,cpRaw,pmRaw,net,shipIn,shipCost,shipNet,ours,total:ours+shipNet};
+}
 function compute(g){
   const s=g.sup, issues=[], blocking=[];
   const rate=g.rateOverride!=null?g.rateOverride:s.rate;
@@ -720,13 +741,14 @@ function compute(g){
   // 요율이 없으면 정산금액·지급계를 비운다(0 으로 채우지 않는다 — 기존엔 0원으로 나가 실제 지급액이 틀렸다)
   const saleG=rate==null?null:sum(items,'settle');
   const total=saleG==null?null:saleG+shipF, supply=total==null?null:Math.round(total/1.1);
+  const margin=marginOf(s.code,s,items,saleF,saleG);
   // 과세·면세 블록. 배송비는 과세 쪽. 둘 다 있으면 정산서를 나눠 쓴다(mixed).
   const part=t=>{ const a=items.filter(x=>x.tax===t), q=sum(a,'qty'), f=sum(a,'tot'), gv=rate==null?null:sum(a,'settle');
     const tt=gv==null?null:gv+(t==='과세'?shipF:0), sp=tt==null?null:(t==='과세'?Math.round(tt/1.1):tt);
     return {n:a.length,saleQ:q,saleF:f,saleG:gv,total:tt,supply:sp,tax:tt==null?null:tt-sp}; };
   const byTax={과세:part('과세'),면세:part('면세')}, mixed=byTax.과세.n>0&&byTax.면세.n>0, guessed=items.filter(x=>x.taxGuess).length;
   if(mixed&&guessed) issues.push(`과세·면세 못 가린 품목 ${guessed}건 — ${defTax}로 넣음`);
-  return {rate,fee,items,ships,cpnF,pmnF,burden,pburden,saleQ,saleF,saleG,shipQ,shipF,totalF:saleF+shipF,total,supply,tax:total==null?null:total-supply,byTax,mixed,guessed,issues,blocking};
+  return {margin,rate,fee,items,ships,cpnF,pmnF,burden,pburden,saleQ,saleF,saleG,shipQ,shipF,totalF:saleF+shipF,total,supply,tax:total==null?null:total-supply,byTax,mixed,guessed,issues,blocking};
 }
 const FILL=c=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+c}});
 const NUMF='#,##0';
@@ -916,8 +938,8 @@ function step3(){
     body=`${pmBox()}<div class="st-bar"><span class="st-note" style="margin:0">업체명을 누르면 품목·배송비가 펼쳐집니다. 수수료율·배송비는 이번 정산에만 적용되고 시트는 그대로입니다.</span><span class="sp"></span>
       <button class="go" data-a="zip" ${ok.length?'':'disabled'}>정산서 ${ok.length}개 ZIP · ${n(ok.reduce((t,g)=>t+(g.calc.total||0),0))}원</button></div>
       ${bad?`<div class="st-stat err" style="margin:0 0 var(--s3)">② 대조에 처리 안 한 불일치 ${bad}건이 남아 있습니다. 확인 후 받으세요.</div>`:''}
-      <div class="st-scroll"><table class="st-t"><thead><tr><th class="l"></th><th class="l">공급사</th><th class="l">정산 서류</th><th>수수료</th><th>품목</th><th>판매 합계</th><th>주문당 배송비</th><th>프로모션 부담율</th><th>지급계</th><th></th></tr></thead>
-      <tbody>${S.groups.length?S.groups.map(groupRow).join(''):'<tr><td class="l" colspan="10" style="color:var(--muted)">이 담당자의 위탁 공급사 판매가 이카운트 파일에 없습니다.</td></tr>'}</tbody></table></div>
+      <div class="st-scroll"><table class="st-t"><thead><tr><th class="l"></th><th class="l">공급사</th><th class="l">정산 서류</th><th>수수료</th><th>품목</th><th>판매 합계</th><th>주문당 배송비</th><th>프로모션 부담율</th><th>지급계</th><th>우리 몫</th><th></th></tr></thead>
+      <tbody>${S.groups.length?S.groups.map(groupRow).join(''):'<tr><td class="l" colspan="11" style="color:var(--muted)">이 담당자의 위탁 공급사 판매가 이카운트 파일에 없습니다.</td></tr>'}</tbody></table></div>
       ${S.buyIn.length?`<p class="st-note">매입 계약이라 뺀 공급사: ${S.buyIn.map(b=>`${esc(b.sup.name)}(${b.rows}행)`).join(', ')}</p>`:''}
       <p class="st-note">정산금액 = 수량 × 정가 × (1 − 수수료율) · 배송비는 주문번호당 1건(시트 값, 비어 있으면 표에서 입력 — 이번 정산에만 적용) · 특정 주문을 빼려면 업체명을 눌러 주문별로 끄세요 · 세금계산서 업체는 공급가액·세액 포함 · 과세·면세가 섞인 업체는 정산서에 블록을 나눠 세금계산서(과세+배송비)·계산서(면세) 금액을 따로 적습니다(구분은 같은 주문의 카페24 품목 기준)</p>`;
   }
@@ -943,8 +965,16 @@ function groupRow(g,i){
     <td><div><input class="st-in rate" data-a="pmrate" data-i="${i}" type="number" step="1" min="0" max="100" value="${S.pmRates[g.sup.code]!=null?S.pmRates[g.sup.code].rate:''}" placeholder="${S.pmDefault}" aria-label="${esc(g.sup.name)} 프로모션 부담율"> 프로모션 %</div>
       ${c.pmnF?`<div class="st-sub">프로모션 −${n(c.pmnF)}원 반영</div>`:''}${!c.pmnF&&Object.keys(S.pmMap).some(k=>k.endsWith('|'+g.sup.code))&&S.pmRates[g.sup.code]==null?'<div class="st-sub">프로모션 있음 · 부담율 입력</div>':''}</td>
     <td>${c.total==null?'<span class="st-badge st-warn" style="margin:0">요율 입력 필요</span>':`<b>${n(c.total)}</b>`}</td>
+    <td>${marginCell(c.margin)}</td>
     <td><button class="st-dl" data-a="one" data-i="${i}">xlsx</button></td>
   </tr>${open?detailRow(g,i):''}`;
+}
+function marginCell(m){
+  if(!m) return '<span class="st-sub">요율 필요</span>';
+  const neg=m.total<0;
+  const sub=m.pb?`배송 ${m.shipNet<0?'−':'+'}${n(Math.abs(m.shipNet))} (받은 ${n(m.shipIn)} − 원가 ${n(m.shipCost)})`:'';
+  return `<b style="color:${neg?'var(--danger,#d92d20)':'inherit'}">${neg?'−':''}${n(Math.abs(m.total))}</b>${neg?' <span class="st-badge st-bad">적자</span>':''}
+    <div class="st-sub">할인 −${n(m.cpRaw+m.pmRaw)}</div>${sub?`<div class="st-sub">${sub}</div>`:''}`;
 }
 // 배송비 정책: 거래처 LIST 값과 카페24 공급사 설정을 나란히 보여 주고, 금액이나 무료 기준이 다르면 표시한다
 function feePolicy(g){
@@ -1072,5 +1102,5 @@ window.loadSettleTab=async function(el){
   await loadSheet(false);
 };
 // 테스트용
-window.__settle={S,cpnMap,promoMap,benefitCheck,compute,parseSuppliers,parseSales,rebuild,settleWorkbook,fileName,reconcile};
+window.__settle={S,cpnMap,promoMap,benefitCheck,compute,marginOf,parseSuppliers,parseSales,rebuild,settleWorkbook,fileName,reconcile};
 })();
