@@ -703,7 +703,11 @@ function marginOf(code,s,items,saleF,saleG){
   }
   cpRaw=Math.round(cpRaw); pmRaw=Math.round(pmRaw); shipIn=Math.round(shipIn); shipCost=Math.round(shipCost);
   const net=saleF-cpRaw-pmRaw, ours=net-saleG, shipNet=shipIn-shipCost;
-  return {pb,orders,cpRaw,pmRaw,net,shipIn,shipCost,shipNet,ours,total:ours+shipNet};
+  // 쿠폰·프로모션은 카페24 정가 기준인데 판매 합계는 이카운트 금액이다. 둘이 5% 넘게 다르면(대조 불일치) 우리 몫이 틀리니 표시만 한다.
+  let c24Sale=null, mismatch=false;
+  if(S.c24){ c24Sale=S.c24.lines.filter(l=>l.supplier_id===code&&l.ok).reduce((t,l)=>t+(l.sale||0),0);
+    mismatch=c24Sale>0&&Math.abs(c24Sale-saleF)>c24Sale*0.05; }
+  return {pb,orders,cpRaw,pmRaw,net,shipIn,shipCost,shipNet,ours,total:ours+shipNet,c24Sale,mismatch};
 }
 function compute(g){
   const s=g.sup, issues=[], blocking=[];
@@ -971,9 +975,10 @@ function groupRow(g,i){
 }
 function marginCell(m){
   if(!m) return '<span class="st-sub">요율 필요</span>';
-  const neg=m.total<0;
+  const neg=m.total<0&&!m.mismatch;
   const sub=m.pb?`배송 ${m.shipNet<0?'−':'+'}${n(Math.abs(m.shipNet))} (받은 ${n(m.shipIn)} − 원가 ${n(m.shipCost)})`:'';
   return `<b style="color:${neg?'var(--danger,#d92d20)':'inherit'}">${neg?'−':''}${n(Math.abs(m.total))}</b>${neg?' <span class="st-badge st-bad">적자</span>':''}
+    ${m.mismatch?`<div class="st-sub"><span class="st-badge st-warn" style="margin:0">대조 차이</span> 이카운트 ${n(m.net+m.cpRaw+m.pmRaw)} · 카페24 ${n(m.c24Sale)}</div>`:''}
     <div class="st-sub">할인 −${n(m.cpRaw+m.pmRaw)}</div>${sub?`<div class="st-sub">${sub}</div>`:''}`;
 }
 // 배송비 정책: 거래처 LIST 값과 카페24 공급사 설정을 나란히 보여 주고, 금액이나 무료 기준이 다르면 표시한다

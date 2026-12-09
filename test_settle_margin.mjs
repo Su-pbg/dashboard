@@ -60,5 +60,14 @@ eq('업체배송 배송 제외', [c.margin.shipCost, c.margin.total], [0, 50000]
 c = run(mk('PB배송', null), rows(O2, 100000));
 eq('요율 없음', c.margin, null);
 
+// 이카운트 합계가 카페24 정가와 5% 넘게 다르면 대조 차이로 표시 (적자 아님)
+S.c24.lines = [{ order_id: O2, supplier_id: 'S0000A', ok: true, sale: 200000 }];
+S.cpMap = {}; S.pmMap = { [O2 + '|S0000A']: 80000 };
+c = run(mk('업체배송', 0.5), rows(O2, 100000));
+eq('대조 차이 표시', [c.margin.mismatch, c.margin.c24Sale], [true, 200000]);
+S.c24.lines = [{ order_id: O2, supplier_id: 'S0000A', ok: true, sale: 100000 }];
+c = run(mk('업체배송', 0.5), rows(O2, 100000));
+eq('같으면 표시 없음', c.margin.mismatch, false);
+
 console.log(`${bad ? 'FAIL' : 'PASS'} — ${ok} 통과${bad ? `, ${bad} 실패` : ''}`);
 process.exit(bad ? 1 : 0);
