@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-15T15:28:44.348Z",
+ "updatedAt": "2026-12-16T09:30:17.924Z",
  "window": {
   "from": "2026-11-17",
   "to": "2026-12-16"
@@ -27,9 +27,9 @@
   {
    "keyword": "이우철",
    "new_rank": 3,
-   "old_rank": null,
-   "is_new": 1,
-   "changes": null
+   "old_rank": 10,
+   "is_new": 0,
+   "changes": 7
   },
   {
    "keyword": "달항아리",
@@ -41,9 +41,9 @@
   {
    "keyword": "허명욱",
    "new_rank": 5,
-   "old_rank": 7,
+   "old_rank": 9,
    "is_new": 0,
-   "changes": 2
+   "changes": 4
   },
   {
    "keyword": "이희조",
@@ -60,25 +60,25 @@
    "changes": null
   },
   {
-   "keyword": "루아네",
+   "keyword": "임하리",
    "new_rank": 8,
+   "old_rank": null,
+   "is_new": 1,
+   "changes": null
+  },
+  {
+   "keyword": "루아네",
+   "new_rank": 9,
    "old_rank": 3,
    "is_new": 0,
-   "changes": -5
+   "changes": -6
   },
   {
-   "keyword": "임하리",
-   "new_rank": 9,
-   "old_rank": null,
-   "is_new": 1,
-   "changes": null
-  },
-  {
-   "keyword": "화병",
+   "keyword": "김선우",
    "new_rank": 10,
-   "old_rank": null,
-   "is_new": 1,
-   "changes": null
+   "old_rank": 7,
+   "is_new": 0,
+   "changes": -3
   }
  ],
  "terms": [
@@ -311,17 +311,6 @@
    "checkedAt": "2026-12-16"
   },
   {
-   "term": "루아네",
-   "organic": 67,
-   "paid": 16,
-   "total": 83,
-   "results": 4,
-   "brands": [
-    "루아네 Luane"
-   ],
-   "checkedAt": "2026-12-16"
-  },
-  {
    "term": "김쥬쥬",
    "organic": 67,
    "paid": 20,
@@ -329,6 +318,17 @@
    "results": 23,
    "brands": [
     "김쥬쥬 스튜디오 Kim Juujuu Studio"
+   ],
+   "checkedAt": "2026-12-16"
+  },
+  {
+   "term": "루아네",
+   "organic": 67,
+   "paid": 16,
+   "total": 83,
+   "results": 4,
+   "brands": [
+    "루아네 Luane"
    ],
    "checkedAt": "2026-12-16"
   },
@@ -380,17 +380,6 @@
    "checkedAt": "2026-12-16"
   },
   {
-   "term": "김정수",
-   "organic": 56,
-   "paid": 9,
-   "total": 65,
-   "results": 8,
-   "brands": [
-    "김정수 Kim JungSoo"
-   ],
-   "checkedAt": "2026-12-16"
-  },
-  {
    "term": "양유완",
    "organic": 56,
    "paid": 15,
@@ -398,6 +387,17 @@
    "results": 14,
    "brands": [
     "양유완 Yang Yoowan"
+   ],
+   "checkedAt": "2026-12-16"
+  },
+  {
+   "term": "김정수",
+   "organic": 56,
+   "paid": 9,
+   "total": 65,
+   "results": 8,
+   "brands": [
+    "김정수 Kim JungSoo"
    ],
    "checkedAt": "2026-12-16"
   },
@@ -437,6 +437,17 @@
    "checkedAt": "2026-12-16"
   },
   {
+   "term": "이슬로",
+   "organic": 54,
+   "paid": 24,
+   "total": 78,
+   "results": 53,
+   "brands": [
+    "이슬로 Yislow"
+   ],
+   "checkedAt": "2026-12-16"
+  },
+  {
    "term": "젠피",
    "organic": 54,
    "paid": 7,
@@ -446,17 +457,6 @@
     "유앤어스 YOU AND US",
     "젠피젠피 Jenpjenp",
     "선데이 × 젠피젠피 Sunday × Jenpjenp"
-   ],
-   "checkedAt": "2026-12-16"
-  },
-  {
-   "term": "이슬로",
-   "organic": 54,
-   "paid": 24,
-   "total": 78,
-   "results": 53,
-   "brands": [
-    "이슬로 Yislow"
    ],
    "checkedAt": "2026-12-16"
   },
@@ -472,17 +472,6 @@
    "checkedAt": "2026-12-16"
   },
   {
-   "term": "청신",
-   "organic": 51,
-   "paid": 9,
-   "total": 60,
-   "results": 86,
-   "brands": [
-    "청신 Chung Shin"
-   ],
-   "checkedAt": "2026-12-16"
-  },
-  {
    "term": "전상근",
    "organic": 51,
    "paid": 13,
@@ -490,6 +479,17 @@
    "results": 16,
    "brands": [
     "전상근 Jeon Sanggeun"
+   ],
+   "checkedAt": "2026-12-16"
+  },
+  {
+   "term": "청신",
+   "organic": 51,
+   "paid": 9,
+   "total": 60,
+   "results": 86,
+   "brands": [
+    "청신 Chung Shin"
    ],
    "checkedAt": "2026-12-16"
   },
@@ -652,19 +652,6 @@
    "checkedAt": "2026-12-16"
   },
   {
-   "term": "세트",
-   "organic": 35,
-   "paid": 3,
-   "total": 38,
-   "results": 532,
-   "brands": [
-    "이상호 Lee Sangho",
-    "전상근 Jeon Sanggeun",
-    "조희연 Cho Heeyoun"
-   ],
-   "checkedAt": "2026-12-16"
-  },
-  {
    "term": "이우환",
    "organic": 35,
    "paid": 19,
@@ -672,17 +659,6 @@
    "results": 18,
    "brands": [
     "이우환 Lee Ufan"
-   ],
-   "checkedAt": "2026-12-16"
-  },
-  {
-   "term": "김제언",
-   "organic": 35,
-   "paid": 5,
-   "total": 40,
-   "results": 47,
-   "brands": [
-    "김제언 Kim Jeeon"
    ],
    "checkedAt": "2026-12-16"
   },
@@ -698,17 +674,6 @@
    "checkedAt": "2026-12-16"
   },
   {
-   "term": "물터",
-   "organic": 35,
-   "paid": 5,
-   "total": 40,
-   "results": 13,
-   "brands": [
-    "물터 Multeo"
-   ],
-   "checkedAt": "2026-12-16"
-  },
-  {
    "term": "이예린",
    "organic": 35,
    "paid": 4,
@@ -716,6 +681,41 @@
    "results": 21,
    "brands": [
     "이예린 Lee Yelin"
+   ],
+   "checkedAt": "2026-12-16"
+  },
+  {
+   "term": "세트",
+   "organic": 35,
+   "paid": 3,
+   "total": 38,
+   "results": 532,
+   "brands": [
+    "이상호 Lee Sangho",
+    "전상근 Jeon Sanggeun",
+    "조희연 Cho Heeyoun"
+   ],
+   "checkedAt": "2026-12-16"
+  },
+  {
+   "term": "김제언",
+   "organic": 35,
+   "paid": 5,
+   "total": 40,
+   "results": 47,
+   "brands": [
+    "김제언 Kim Jeeon"
+   ],
+   "checkedAt": "2026-12-16"
+  },
+  {
+   "term": "물터",
+   "organic": 35,
+   "paid": 5,
+   "total": 40,
+   "results": 13,
+   "brands": [
+    "물터 Multeo"
    ],
    "checkedAt": "2026-12-16"
   },
@@ -745,6 +745,17 @@
    "checkedAt": "2026-12-16"
   },
   {
+   "term": "고태",
+   "organic": 31,
+   "paid": 4,
+   "total": 35,
+   "results": 3,
+   "brands": [
+    "고태 GOTAE"
+   ],
+   "checkedAt": "2026-12-16"
+  },
+  {
    "term": "조명",
    "organic": 31,
    "paid": 12,
@@ -754,17 +765,6 @@
     "키민느 KIMINNE",
     "아르테미데 Artemide",
     "플로스 FLOS"
-   ],
-   "checkedAt": "2026-12-16"
-  },
-  {
-   "term": "고태",
-   "organic": 31,
-   "paid": 4,
-   "total": 35,
-   "results": 3,
-   "brands": [
-    "고태 GOTAE"
    ],
    "checkedAt": "2026-12-16"
   },
@@ -780,17 +780,6 @@
    "checkedAt": "2026-12-16"
   },
   {
-   "term": "정세윤",
-   "organic": 30,
-   "paid": 0,
-   "total": 30,
-   "results": 19,
-   "brands": [
-    "정세윤 Jung Seyoon"
-   ],
-   "checkedAt": "2026-12-16"
-  },
-  {
    "term": "이상호",
    "organic": 30,
    "paid": 14,
@@ -798,6 +787,17 @@
    "results": 25,
    "brands": [
     "이상호 Lee Sangho"
+   ],
+   "checkedAt": "2026-12-16"
+  },
+  {
+   "term": "정세윤",
+   "organic": 30,
+   "paid": 0,
+   "total": 30,
+   "results": 19,
+   "brands": [
+    "정세윤 Jung Seyoon"
    ],
    "checkedAt": "2026-12-16"
   },
@@ -870,15 +870,6 @@
    "checkedAt": "2026-12-16"
   },
   {
-   "term": "강준영",
-   "organic": 27,
-   "paid": 14,
-   "total": 41,
-   "results": 0,
-   "brands": [],
-   "checkedAt": "2026-12-16"
-  },
-  {
    "term": "장마리아",
    "organic": 27,
    "paid": 14,
@@ -887,6 +878,15 @@
    "brands": [
     "장마리아 Maria Chang"
    ],
+   "checkedAt": "2026-12-16"
+  },
+  {
+   "term": "강준영",
+   "organic": 27,
+   "paid": 14,
+   "total": 41,
+   "results": 0,
+   "brands": [],
    "checkedAt": "2026-12-16"
   },
   {
@@ -932,6 +932,28 @@
    "checkedAt": "2026-12-16"
   },
   {
+   "term": "정소혜",
+   "organic": 24,
+   "paid": 2,
+   "total": 26,
+   "results": 10,
+   "brands": [
+    "정소혜 Jeong Sohye"
+   ],
+   "checkedAt": "2026-12-16"
+  },
+  {
+   "term": "하이다나",
+   "organic": 24,
+   "paid": 0,
+   "total": 24,
+   "results": 29,
+   "brands": [
+    "하이다나 Haydonna"
+   ],
+   "checkedAt": "2026-12-16"
+  },
+  {
    "term": "샴페인잔",
    "organic": 24,
    "paid": 10,
@@ -958,24 +980,48 @@
    "checkedAt": "2026-12-16"
   },
   {
-   "term": "정소혜",
-   "organic": 24,
-   "paid": 2,
-   "total": 26,
-   "results": 10,
+   "term": "헤르시",
+   "organic": 23,
+   "paid": 6,
+   "total": 29,
+   "results": 157,
    "brands": [
-    "정소혜 Jeong Sohye"
+    "헤르시 Hernc"
    ],
    "checkedAt": "2026-12-16"
   },
   {
-   "term": "하이다나",
-   "organic": 24,
-   "paid": 0,
-   "total": 24,
-   "results": 29,
+   "term": "찻잔",
+   "organic": 23,
+   "paid": 6,
+   "total": 29,
+   "results": 79,
    "brands": [
-    "하이다나 Haydonna"
+    "김시영 Kim Syyoung",
+    "물터 Multeo",
+    "황희선 Hwang Hee Sun"
+   ],
+   "checkedAt": "2026-12-16"
+  },
+  {
+   "term": "플레잇트",
+   "organic": 23,
+   "paid": 3,
+   "total": 26,
+   "results": 47,
+   "brands": [
+    "플레잇트 Playt Studio"
+   ],
+   "checkedAt": "2026-12-16"
+  },
+  {
+   "term": "지민경",
+   "organic": 23,
+   "paid": 10,
+   "total": 33,
+   "results": 21,
+   "brands": [
+    "지민경 Ji Mingyoung"
    ],
    "checkedAt": "2026-12-16"
   },
@@ -987,17 +1033,6 @@
    "results": 1299,
    "brands": [
     "플로미 FLOWME"
-   ],
-   "checkedAt": "2026-12-16"
-  },
-  {
-   "term": "헤르시",
-   "organic": 23,
-   "paid": 6,
-   "total": 29,
-   "results": 157,
-   "brands": [
-    "헤르시 Hernc"
    ],
    "checkedAt": "2026-12-16"
   },
@@ -1025,19 +1060,6 @@
    "checkedAt": "2026-12-16"
   },
   {
-   "term": "찻잔",
-   "organic": 23,
-   "paid": 6,
-   "total": 29,
-   "results": 79,
-   "brands": [
-    "김시영 Kim Syyoung",
-    "물터 Multeo",
-    "황희선 Hwang Hee Sun"
-   ],
-   "checkedAt": "2026-12-16"
-  },
-  {
    "term": "윤병락",
    "organic": 23,
    "paid": 7,
@@ -1045,17 +1067,6 @@
    "results": 10,
    "brands": [
     "윤병락 Yoon Byungrock"
-   ],
-   "checkedAt": "2026-12-16"
-  },
-  {
-   "term": "플레잇트",
-   "organic": 23,
-   "paid": 3,
-   "total": 26,
-   "results": 47,
-   "brands": [
-    "플레잇트 Playt Studio"
    ],
    "checkedAt": "2026-12-16"
   },
@@ -1071,24 +1082,13 @@
    "checkedAt": "2026-12-16"
   },
   {
-   "term": "지민경",
-   "organic": 23,
-   "paid": 10,
-   "total": 33,
-   "results": 21,
-   "brands": [
-    "지민경 Ji Mingyoung"
-   ],
-   "checkedAt": "2026-12-16"
-  },
-  {
-   "term": "아티초크",
+   "term": "이승은",
    "organic": 22,
-   "paid": 0,
-   "total": 22,
-   "results": 21,
+   "paid": 14,
+   "total": 36,
+   "results": 10,
    "brands": [
-    "펠트로 스튜디오 PELTRO STUDIO"
+    "이승은 Lee Seungeun"
    ],
    "checkedAt": "2026-12-16"
   },
@@ -1102,6 +1102,17 @@
     "윤형택 Yoon Hyungtaek",
     "우인영 Woo Inyoung",
     "랑방 LANVIN"
+   ],
+   "checkedAt": "2026-12-16"
+  },
+  {
+   "term": "아티초크",
+   "organic": 22,
+   "paid": 0,
+   "total": 22,
+   "results": 21,
+   "brands": [
+    "펠트로 스튜디오 PELTRO STUDIO"
    ],
    "checkedAt": "2026-12-16"
   },
@@ -1124,17 +1135,6 @@
    "results": 26,
    "brands": [
     "조연예 Jo Yeonye"
-   ],
-   "checkedAt": "2026-12-16"
-  },
-  {
-   "term": "이승은",
-   "organic": 22,
-   "paid": 14,
-   "total": 36,
-   "results": 10,
-   "brands": [
-    "이승은 Lee Seungeun"
    ],
    "checkedAt": "2026-12-16"
   },
@@ -1165,17 +1165,6 @@
    "checkedAt": "2026-12-16"
   },
   {
-   "term": "샤갈",
-   "organic": 20,
-   "paid": 2,
-   "total": 22,
-   "results": 9,
-   "brands": [
-    "마르크 샤갈 Marc Chagall"
-   ],
-   "checkedAt": "2026-12-16"
-  },
-  {
    "term": "가방",
    "organic": 20,
    "paid": 7,
@@ -1189,17 +1178,6 @@
    "checkedAt": "2026-12-16"
   },
   {
-   "term": "렉슨",
-   "organic": 20,
-   "paid": 7,
-   "total": 27,
-   "results": 18,
-   "brands": [
-    "렉슨 LEXON"
-   ],
-   "checkedAt": "2026-12-16"
-  },
-  {
    "term": "샴페인",
    "organic": 20,
    "paid": 9,
@@ -1209,6 +1187,28 @@
     "펠트로 스튜디오 PELTRO STUDIO",
     "류종대 Ryu JongDae",
     "누보피에스타 Nouveau Fiesta"
+   ],
+   "checkedAt": "2026-12-16"
+  },
+  {
+   "term": "샤갈",
+   "organic": 20,
+   "paid": 2,
+   "total": 22,
+   "results": 9,
+   "brands": [
+    "마르크 샤갈 Marc Chagall"
+   ],
+   "checkedAt": "2026-12-16"
+  },
+  {
+   "term": "렉슨",
+   "organic": 20,
+   "paid": 7,
+   "total": 27,
+   "results": 18,
+   "brands": [
+    "렉슨 LEXON"
    ],
    "checkedAt": "2026-12-16"
   },
